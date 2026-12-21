@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #F1F5F9;
+    color: #0F172A;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@page art177-landscape {
+  size: landscape;
+  margin: 8mm;
+}
+
+@page receipt-80mm {
+  size: 80mm auto;
+  margin: 0mm;
+}
+
+@page receipt-58mm {
+  size: 58mm auto;
+  margin: 0mm;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printable-receipt,
+  #printable-receipt * {
+    visibility: visible;
+  }
+  #printable-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background: white !important;
+    color: #000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-family: 'Courier New', 'JetBrains Mono', ui-monospace, monospace !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    line-height: 1.25 !important;
+  }
+  #printable-receipt.receipt-80mm {
+    page: receipt-80mm;
+    width: 72mm !important;
+    max-width: 72mm !important;
+    padding: 2mm 2mm 6mm 2mm !important;
+    font-size: 9.5pt !important;
+  }
+  #printable-receipt.receipt-58mm {
+    page: receipt-58mm;
+    width: 48mm !important;
+    max-width: 48mm !important;
+    padding: 1.5mm 1.5mm 8mm 1.5mm !important;
+    font-size: 8pt !important;
+  }
+  #printable-art177,
+  #printable-art177 * {
+    visibility: visible;
+  }
+  #printable-art177 {
+    page: art177-landscape;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: white;
+    color: black;
+    padding: 0;
+    margin: 0;
+    border: none;
+    box-shadow: none;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

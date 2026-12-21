@@ -1,0 +1,6 @@
+{
+  "name": "ZENTALY POS",
+  "description": "ZENTALY POS — Punto de Venta Configurable exclusivamente de escritorio con base de datos SQLite local, inventario dual fiscal/no fiscal, impresoras fiscales venezolanas, libros SENIAT, tasas BCV y Kardex.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
