@@ -160,7 +160,13 @@ export const posApi = {
     },
   ) => apiFetch<{ rates: ExchangeRatesState }>('/api/rates', { method: 'POST', body: JSON.stringify(payload) }, userId),
   fetchLiveBcvRate: (userId: string) =>
-    apiFetch<{ rates: ExchangeRatesState; synced: boolean; message?: string }>('/api/rates/fetch-bcv', { method: 'POST' }, userId),
+    apiFetch<{
+      rates: ExchangeRatesState;
+      synced: boolean;
+      endpointUsed?: string;
+      effectiveDate?: string;
+      message?: string;
+    }>('/api/rates/fetch-bcv', { method: 'POST' }, userId),
   updateRubroSettings: (
     userId: string,
     payload: {

@@ -22,7 +22,7 @@ import type {
   RubroTemplate,
   UserAccount,
 } from '../types.ts';
-import { formatDateTime } from '../utils/formatters.ts';
+import { formatDateTime, roundOfficial } from '../utils/formatters.ts';
 import { PrinterCatalogManager } from './PrinterCatalogManager.tsx';
 
 interface SettingsModuleProps {
@@ -40,7 +40,12 @@ interface SettingsModuleProps {
     referentialUsd: number;
     activeRateSource: ExchangeRatesState['activeRateSource'];
   }) => Promise<void>;
-  onFetchLiveBcv: () => Promise<{ synced: boolean; message?: string }>;
+  onFetchLiveBcv: () => Promise<{
+    synced: boolean;
+    endpointUsed?: string;
+    effectiveDate?: string;
+    message?: string;
+  }>;
   onUpdateRubroSettings: (payload: {
     activeRubroId?: string;
     rubros?: RubroTemplate[];
@@ -129,12 +134,20 @@ export function SettingsModule({
   };
 
   // BCV Rates form
-  const [bcvUsd, setBcvUsd] = useState(String(rates.bcvUsd));
-  const [bcvEur, setBcvEur] = useState(String(rates.bcvEur));
-  const [refUsd, setRefUsd] = useState(String(rates.referentialUsd));
+  const [bcvUsd, setBcvUsd] = useState(rates.bcvUsd.toFixed(2));
+  const [bcvEur, setBcvEur] = useState(rates.bcvEur.toFixed(2));
+  const [refUsd, setRefUsd] = useState(rates.referentialUsd.toFixed(2));
   const [activeRateSrc, setActiveRateSrc] = useState(rates.activeRateSource);
   const [rateMsg, setRateMsg] = useState('');
+  const [rateMsgIsError, setRateMsgIsError] = useState(false);
   const [syncingBcv, setSyncingBcv] = useState(false);
+
+  useEffect(() => {
+    setBcvUsd(rates.bcvUsd.toFixed(2));
+    setBcvEur(rates.bcvEur.toFixed(2));
+    setRefUsd(rates.referentialUsd.toFixed(2));
+    setActiveRateSrc(rates.activeRateSource);
+  }, [rates.bcvUsd, rates.bcvEur, rates.referentialUsd, rates.activeRateSource]);
 
   // Company & Rubro form
   const [companyName, setCompanyName] = useState(settings.companyName);
@@ -161,24 +174,31 @@ export function SettingsModule({
 
   const handleSaveRates = async (e: React.FormEvent) => {
     e.preventDefault();
+    setRateMsgIsError(false);
     await onUpdateRates({
-      bcvUsd: Number(bcvUsd),
-      bcvEur: Number(bcvEur),
-      referentialUsd: Number(refUsd),
+      bcvUsd: roundOfficial(Number(bcvUsd), 2),
+      bcvEur: roundOfficial(Number(bcvEur), 2),
+      referentialUsd: roundOfficial(Number(refUsd), 2),
       activeRateSource: activeRateSrc,
     });
-    setRateMsg('Tasas de cambio actualizadas en toda la red de cajas.');
+    setRateMsg('Tasas de cambio actualizadas con redondeo matemático oficial en toda la red de cajas.');
   };
 
   const handleSyncLiveBcv = async () => {
     setSyncingBcv(true);
     setRateMsg('');
+    setRateMsgIsError(false);
     try {
       const res = await onFetchLiveBcv();
       if (res.synced) {
-        setRateMsg('Tasa BCV oficial sincronizada en tiempo real.');
+        setRateMsgIsError(false);
+        setRateMsg(
+          res.message ||
+            `Tasa sincronizada con bcv.today${res.effectiveDate ? ` (fecha valor ${res.effectiveDate})` : ''}. Todos los cálculos se efectúan con redondeo matemático oficial.`,
+        );
       } else {
-        setRateMsg(res.message || 'Se mantiene la tasa local.');
+        setRateMsgIsError(true);
+        setRateMsg(res.message || 'No fue posible sincronizar con bcv.today; se mantiene la tasa local.');
       }
     } finally {
       setSyncingBcv(false);
@@ -509,7 +529,44 @@ export function SettingsModule({
               </select>
             </div>
 
-            {rateMsg && <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800">{rateMsg}</div>}
+            <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-600 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Fuente API:{' '}
+                  <strong className="font-mono-num text-slate-800">
+                    {rates.apiSourceUrl || 'https://bcv.today/api/v1/rate.json'}
+                  </strong>
+                </span>
+                {rates.effectiveDate && (
+                  <span className="font-mono-num text-slate-700">
+                    Fecha valor BCV: <strong>{rates.effectiveDate}</strong>
+                  </span>
+                )}
+              </div>
+              {(rates.rawBcvUsd !== undefined || rates.rawBcvEur !== undefined) && (
+                <div className="font-mono-num text-[10px] text-slate-500">
+                  Valor oficial 4 dec.:{' '}
+                  {rates.rawBcvUsd !== undefined && <span>USD {rates.rawBcvUsd.toFixed(4)}</span>}
+                  {rates.rawBcvUsd !== undefined && rates.rawBcvEur !== undefined && ' · '}
+                  {rates.rawBcvEur !== undefined && <span>EUR {rates.rawBcvEur.toFixed(4)}</span>}
+                </div>
+              )}
+              <div className="text-[10px] text-slate-500">
+                Todos los cálculos se efectúan con redondeo matemático oficial (half-up).
+              </div>
+            </div>
+
+            {rateMsg && (
+              <div
+                className={`p-2.5 border rounded-lg ${
+                  rateMsgIsError
+                    ? 'bg-amber-50 border-amber-200 text-amber-800'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                }`}
+              >
+                {rateMsg}
+              </div>
+            )}
 
             <button type="submit" className="w-full py-2.5 bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold rounded-lg">
               Guardar y Aplicar a Todas las Cajas

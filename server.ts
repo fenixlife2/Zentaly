@@ -20,6 +20,7 @@ import {
   getProbeFramesForProtocol,
   parseFiscalSerialFromBytes,
 } from './src/utils/printerCatalog.ts';
+import { roundOfficial } from './src/utils/formatters.ts';
 import type {
   AppBootstrapData,
   KardexMovement,
@@ -139,8 +140,8 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
     if (savedSale.paymentBreakdown.creditoUsd > 0) {
       const cli = db.clients.find((c) => c.id === savedSale.clientId);
       if (cli) {
-        cli.balanceUsd = Number((cli.balanceUsd + savedSale.paymentBreakdown.creditoUsd).toFixed(2));
-        cli.balanceVes = Number((cli.balanceUsd * savedSale.exchangeRateUsed).toFixed(2));
+        cli.balanceUsd = roundOfficial(cli.balanceUsd + savedSale.paymentBreakdown.creditoUsd, 2);
+        cli.balanceVes = roundOfficial(cli.balanceUsd * savedSale.exchangeRateUsed, 2);
       }
     }
 
@@ -150,20 +151,20 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
       const session = db.sessions.find((s) => s.id === register.currentSessionId && s.status === 'ABIERTA');
       if (session) {
         session.salesCount += 1;
-        session.totalSalesUsd = Number((session.totalSalesUsd + savedSale.totalUsd).toFixed(2));
+        session.totalSalesUsd = roundOfficial(session.totalSalesUsd + savedSale.totalUsd, 2);
         if (isFiscal) {
-          session.totalFiscalUsd = Number((session.totalFiscalUsd + savedSale.totalUsd).toFixed(2));
+          session.totalFiscalUsd = roundOfficial(session.totalFiscalUsd + savedSale.totalUsd, 2);
         } else {
-          session.totalNoFiscalUsd = Number((session.totalNoFiscalUsd + savedSale.totalUsd).toFixed(2));
+          session.totalNoFiscalUsd = roundOfficial(session.totalNoFiscalUsd + savedSale.totalUsd, 2);
         }
-        session.byMethod.efectivoUsd = Number((session.byMethod.efectivoUsd + savedSale.paymentBreakdown.efectivoUsd).toFixed(2));
-        session.byMethod.efectivoBs = Number((session.byMethod.efectivoBs + savedSale.paymentBreakdown.efectivoBs).toFixed(2));
-        session.byMethod.puntoDebitoBs = Number((session.byMethod.puntoDebitoBs + savedSale.paymentBreakdown.puntoDebitoBs).toFixed(2));
-        session.byMethod.pagoMovilBs = Number((session.byMethod.pagoMovilBs + savedSale.paymentBreakdown.pagoMovilBs).toFixed(2));
-        session.byMethod.zelleUsd = Number((session.byMethod.zelleUsd + savedSale.paymentBreakdown.zelleUsd).toFixed(2));
-        session.byMethod.creditoUsd = Number((session.byMethod.creditoUsd + savedSale.paymentBreakdown.creditoUsd).toFixed(2));
-        session.expectedUsd = Number((session.expectedUsd + savedSale.paymentBreakdown.efectivoUsd).toFixed(2));
-        session.expectedBs = Number((session.expectedBs + savedSale.paymentBreakdown.efectivoBs).toFixed(2));
+        session.byMethod.efectivoUsd = roundOfficial(session.byMethod.efectivoUsd + savedSale.paymentBreakdown.efectivoUsd, 2);
+        session.byMethod.efectivoBs = roundOfficial(session.byMethod.efectivoBs + savedSale.paymentBreakdown.efectivoBs, 2);
+        session.byMethod.puntoDebitoBs = roundOfficial(session.byMethod.puntoDebitoBs + savedSale.paymentBreakdown.puntoDebitoBs, 2);
+        session.byMethod.pagoMovilBs = roundOfficial(session.byMethod.pagoMovilBs + savedSale.paymentBreakdown.pagoMovilBs, 2);
+        session.byMethod.zelleUsd = roundOfficial(session.byMethod.zelleUsd + savedSale.paymentBreakdown.zelleUsd, 2);
+        session.byMethod.creditoUsd = roundOfficial(session.byMethod.creditoUsd + savedSale.paymentBreakdown.creditoUsd, 2);
+        session.expectedUsd = roundOfficial(session.expectedUsd + savedSale.paymentBreakdown.efectivoUsd, 2);
+        session.expectedBs = roundOfficial(session.expectedBs + savedSale.paymentBreakdown.efectivoBs, 2);
       }
     }
   }
@@ -337,8 +338,8 @@ async function startServer() {
       return;
     }
     const { amountUsd } = req.body as { amountUsd: number };
-    cli.balanceUsd = Number((cli.balanceUsd - Number(amountUsd || 0)).toFixed(2));
-    cli.balanceVes = Number((cli.balanceUsd * db.rates.bcvUsd).toFixed(2));
+    cli.balanceUsd = roundOfficial(cli.balanceUsd - Number(amountUsd || 0), 2);
+    cli.balanceVes = roundOfficial(cli.balanceUsd * db.rates.bcvUsd, 2);
     saveDatabase(db);
     res.json({ client: cli });
   });
@@ -414,8 +415,8 @@ async function startServer() {
       session.closedAt = nowIso;
       session.countedUsd = Number(countedUsd || 0);
       session.countedBs = Number(countedBs || 0);
-      session.differenceUsd = Number((session.countedUsd - session.expectedUsd).toFixed(2));
-      session.differenceBs = Number((session.countedBs - session.expectedBs).toFixed(2));
+      session.differenceUsd = roundOfficial(session.countedUsd - session.expectedUsd, 2);
+      session.differenceBs = roundOfficial(session.countedBs - session.expectedBs, 2);
       session.status = 'CERRADA';
       session.notes = notes;
     }
@@ -467,9 +468,9 @@ async function startServer() {
       if (session) {
         const delta = type === 'INGRESO_EFECTIVO' ? amt : -amt;
         if (currency === 'USD') {
-          session.expectedUsd = Number((session.expectedUsd + delta).toFixed(2));
+          session.expectedUsd = roundOfficial(session.expectedUsd + delta, 2);
         } else {
-          session.expectedBs = Number((session.expectedBs + delta).toFixed(2));
+          session.expectedBs = roundOfficial(session.expectedBs + delta, 2);
         }
       }
     }
@@ -524,12 +525,12 @@ async function startServer() {
       lastInvoice: sortedInvoices[sortedInvoices.length - 1]?.invoiceNumber || 'SIN MOVIMIENTO',
       invoicesCount: fiscalSales.length,
       creditNotesCount,
-      exemptSalesBs: Number((exemptUsd * rate).toFixed(2)),
-      taxableBase16Bs: Number((base16Usd * rate).toFixed(2)),
-      iva16Bs: Number((iva16Usd * rate).toFixed(2)),
-      igtf3Bs: Number((igtf3Usd * rate).toFixed(2)),
-      totalSalesBs: Number((totalUsd * rate).toFixed(2)),
-      totalSalesUsd: Number(totalUsd.toFixed(2)),
+      exemptSalesBs: roundOfficial(exemptUsd * rate, 2),
+      taxableBase16Bs: roundOfficial(base16Usd * rate, 2),
+      iva16Bs: roundOfficial(iva16Usd * rate, 2),
+      igtf3Bs: roundOfficial(igtf3Usd * rate, 2),
+      totalSalesBs: roundOfficial(totalUsd * rate, 2),
+      totalSalesUsd: roundOfficial(totalUsd, 2),
       exchangeRateUsed: rate,
     };
 
@@ -776,9 +777,15 @@ async function startServer() {
       activeRateSource: 'BCV_USD' | 'BCV_EUR' | 'REFERENCIAL';
     };
     const nowIso = new Date().toISOString();
-    db.rates.bcvUsd = Number(bcvUsd);
-    db.rates.bcvEur = Number(bcvEur);
-    db.rates.referentialUsd = Number(referentialUsd);
+    const roundedUsd = roundOfficial(Number(bcvUsd), 2);
+    const roundedEur = roundOfficial(Number(bcvEur), 2);
+    const roundedRef = roundOfficial(Number(referentialUsd), 2);
+    db.rates.bcvUsd = roundedUsd;
+    db.rates.bcvEur = roundedEur;
+    db.rates.referentialUsd = roundedRef;
+    db.rates.rawBcvUsd = undefined;
+    db.rates.rawBcvEur = undefined;
+    db.rates.apiSourceUrl = undefined;
     db.rates.activeRateSource = activeRateSource || db.rates.activeRateSource;
     db.rates.updatedAt = nowIso;
     db.rates.updatedBy = user.name;
@@ -787,7 +794,7 @@ async function startServer() {
       bcvUsd: db.rates.bcvUsd,
       bcvEur: db.rates.bcvEur,
       referentialUsd: db.rates.referentialUsd,
-      source: 'Actualización Manual Admin',
+      source: 'Actualización Manual Admin (Redondeo oficial)',
     });
     saveDatabase(db);
     res.json({ rates: db.rates });
@@ -795,39 +802,91 @@ async function startServer() {
 
   app.post('/api/rates/fetch-bcv', requireAdmin, async (req, res) => {
     const user = getRequestUser(req)!;
-    let fetchedUsd: number | null = null;
-    try {
+    const candidateEndpoints = [
+      'https://bcv.today/api/rate.json',
+      'https://bcv.today/api/v1/rate.json',
+    ];
+
+    let payload: {
+      USD?: number;
+      EUR?: number;
+      effective_date?: string;
+      date?: string;
+      updated_at?: string;
+    } | null = null;
+    let endpointUsed = '';
+
+    for (const url of candidateEndpoints) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
-      const response = await fetch('https://ve.dolarapi.com/v1/dolares/oficial', { signal: controller.signal });
-      clearTimeout(timer);
-      if (response.ok) {
-        const json = (await response.json()) as { promedio?: number };
-        if (json.promedio && json.promedio > 0) {
-          fetchedUsd = Number(json.promedio.toFixed(2));
+      const timer = setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch(url, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+        clearTimeout(timer);
+        if (!response.ok) continue;
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.toLowerCase().includes('json')) continue;
+        const json = (await response.json()) as {
+          USD?: number;
+          EUR?: number;
+          effective_date?: string;
+          date?: string;
+          updated_at?: string;
+        };
+        if (typeof json.USD === 'number' && Number.isFinite(json.USD) && json.USD > 0) {
+          payload = json;
+          endpointUsed = url;
+          break;
         }
+      } catch {
+        clearTimeout(timer);
       }
-    } catch {
-      // Graceful fallback if external API unreachable
     }
+
     const nowIso = new Date().toISOString();
-    if (fetchedUsd) {
-      db.rates.bcvUsd = fetchedUsd;
-      db.rates.bcvEur = Number((fetchedUsd * 1.082).toFixed(2));
-      db.rates.updatedAt = nowIso;
-      db.rates.updatedBy = `${user.name} (Sincronizado BCV)`;
+    if (payload && typeof payload.USD === 'number') {
+      const rawUsd = roundOfficial(payload.USD, 4);
+      const roundedUsd = roundOfficial(payload.USD, 2);
+      const hasRealEur =
+        typeof payload.EUR === 'number' && Number.isFinite(payload.EUR) && payload.EUR > 0;
+      const rawEur = hasRealEur ? roundOfficial(payload.EUR!, 4) : db.rates.rawBcvEur;
+      const roundedEur = hasRealEur ? roundOfficial(payload.EUR!, 2) : db.rates.bcvEur;
+      const effectiveDate = payload.effective_date || payload.date || nowIso.slice(0, 10);
+
+      db.rates.bcvUsd = roundedUsd;
+      db.rates.bcvEur = roundedEur;
+      db.rates.rawBcvUsd = rawUsd;
+      db.rates.rawBcvEur = rawEur;
+      db.rates.effectiveDate = effectiveDate;
+      db.rates.apiSourceUrl = endpointUsed;
+      db.rates.updatedAt = payload.updated_at || nowIso;
+      db.rates.updatedBy = `${user.name} (bcv.today)`;
       db.rates.history.unshift({
         date: nowIso,
         bcvUsd: db.rates.bcvUsd,
         bcvEur: db.rates.bcvEur,
         referentialUsd: db.rates.referentialUsd,
-        source: 'Consulta BCV Oficial',
+        source: `bcv.today (${endpointUsed === 'https://bcv.today/api/v1/rate.json' ? 'API v1' : 'API'}) · Valor ${effectiveDate}`,
       });
       saveDatabase(db);
-      res.json({ rates: db.rates, synced: true });
+      res.json({
+        rates: db.rates,
+        synced: true,
+        endpointUsed,
+        effectiveDate,
+        message: `Tasa sincronizada con ${endpointUsed} (fecha valor ${effectiveDate}) y redondeo matemático oficial.`,
+      });
       return;
     }
-    res.json({ rates: db.rates, synced: false, message: 'No fue posible conectar con el feed BCV externo; se mantiene la tasa vigente.' });
+
+    res.json({
+      rates: db.rates,
+      synced: false,
+      message:
+        'No fue posible conectar con https://bcv.today/api/rate.json ni con el endpoint oficial v1; se mantiene la tasa local vigente.',
+    });
   });
 
   // Dynamic Rubro & Settings (Admin only)
@@ -1180,8 +1239,58 @@ async function startServer() {
 
   // Vite middleware or production static files
   if (process.env.NODE_ENV !== 'production') {
+    if (process.env.DISABLE_HMR === undefined || process.env.DISABLE_HMR === '') {
+      process.env.DISABLE_HMR = 'true';
+    }
+    if (process.env.DISABLE_HMR === 'true') {
+      app.get('/@vite/client', (_req, res) => {
+        res.type('application/javascript').send(`
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  }
+  style.textContent = content;
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    style.remove();
+    sheetsMap.delete(id);
+  }
+}
+export function injectQuery(url, queryToInject) {
+  if (!url || !queryToInject) return url;
+  const [pathPart, hashPart] = url.split('#');
+  const sep = pathPart.includes('?') ? '&' : '?';
+  return pathPart + sep + queryToInject + (hashPart ? '#' + hashPart : '');
+}
+export function createHotContext() {
+  const noop = () => {};
+  return {
+    data: {},
+    accept: noop,
+    acceptExports: noop,
+    dispose: noop,
+    prune: noop,
+    invalidate: noop,
+    decline: noop,
+    on: noop,
+    off: noop,
+    send: noop,
+  };
+}
+export class ErrorOverlay extends HTMLElement {}
+`);
+      });
+    }
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);

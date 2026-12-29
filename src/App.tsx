@@ -301,7 +301,12 @@ export default function App() {
   const handleFetchLiveBcv = async () => {
     const res = await posApi.fetchLiveBcvRate(user.id);
     await refreshBootstrap(user.id);
-    return { synced: res.synced, message: res.message };
+    return {
+      synced: res.synced,
+      endpointUsed: res.endpointUsed,
+      effectiveDate: res.effectiveDate,
+      message: res.message,
+    };
   };
 
   const handleUpdateRubroSettings = async (payload: {
@@ -401,20 +406,17 @@ export default function App() {
     <div className={`${isPosView ? 'h-dvh overflow-hidden' : 'min-h-screen'} flex flex-col bg-[#F1F5F9]`}>
       {/* Dark Top Navigation Bar */}
       <header className={`bg-[#26323E] text-white px-3 sm:px-4 ${isPosView ? 'py-1.5' : 'py-2'} border-b border-slate-700 flex items-center justify-between gap-2 sm:gap-3 shrink-0`}>
-        {/* Zone 1: Brand + Active Register & Printer */}
+        {/* Zone 1: Horizontal Brand Logo + Active Register & Printer */}
         <div className="flex items-center gap-2.5 min-w-0 shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-black border border-amber-500/40 flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="h-8 sm:h-9 px-2 py-0.5 rounded-md bg-black border border-amber-500/35 flex items-center justify-center shrink-0">
             <img
-              src="/brand/zentaly-pos-mark.png"
+              src="/brand/zentaly-pos-horizontal.png"
               alt="ZENTALY POS"
-              className="w-full h-full object-contain"
+              className="h-full w-auto object-contain block"
             />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <span className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap">
-                ZENTALY <span className="text-amber-400">POS</span>
-              </span>
               <span className="text-xs text-slate-300 whitespace-nowrap hidden sm:inline">
                 {isAdmin && adminSection !== 'POS'
                   ? `Panel Administrativo · ${user.name}`
@@ -520,8 +522,15 @@ export default function App() {
       <div className={`flex-1 flex flex-col lg:flex-row min-h-0 ${isPosView ? 'overflow-hidden' : ''}`}>
         {showAdminSidebar && (
           <aside className="lg:w-56 xl:w-60 2xl:w-64 bg-[#1E293B] text-slate-200 border-b lg:border-b-0 lg:border-r border-slate-700 shrink-0 flex flex-col">
-            <div className="px-4 py-3.5 border-b border-slate-700/80 hidden lg:block">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+            <div className="px-3 pt-3 pb-3 border-b border-slate-700/80 hidden lg:block">
+              <div className="mb-2.5 rounded-md overflow-hidden bg-black border border-amber-500/25 p-1.5">
+                <img
+                  src="/assets/aistudio/file_000000005d64822fa8b69e7a9ffe0031_8ae44ccd.png"
+                  alt="ZENTALY POS — Punto de Venta Configurable"
+                  className="w-full h-auto object-contain block"
+                />
+              </div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
                 Panel Administrativo
               </div>
               <div className="text-xs font-semibold text-white truncate mt-0.5">{data.settings.companyName}</div>

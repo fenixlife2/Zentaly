@@ -17,6 +17,7 @@ export default defineConfig(() => {
           'favicon-16x16.png',
           'favicon-32x32.png',
           'apple-touch-icon.png',
+          'brand/zentaly-pos-horizontal.png',
           'brand/zentaly-pos-logo.png',
           'brand/zentaly-pos-mark.png',
           'icons/zentaly-pos.ico',
@@ -104,7 +105,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

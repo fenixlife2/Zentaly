@@ -57,15 +57,14 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           <div>
             <div className="mb-5 rounded-lg overflow-hidden bg-black border border-amber-500/25 p-2">
               <img
-                src="/brand/zentaly-pos-logo.png"
+                src="/assets/aistudio/file_000000005d64822fa8b69e7a9ffe0031_8ae44ccd.png"
                 alt="ZENTALY POS — Punto de Venta Configurable"
                 className="w-full h-auto object-contain block"
               />
             </div>
 
-            <div className="mb-3 flex items-center justify-between gap-2 text-[11px]">
-              <span className="font-bold tracking-wide text-amber-400">ZENTALY POS</span>
-              <span className="text-slate-400 truncate max-w-[180px]">{companyName}</span>
+            <div className="mb-3 text-[11px] text-amber-400/90 font-semibold truncate">
+              {companyName}
             </div>
 
             <h2 className="text-base font-semibold text-white mb-2 text-balance">

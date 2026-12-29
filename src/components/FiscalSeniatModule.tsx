@@ -104,8 +104,8 @@ export function FiscalSeniatModule({
 
     const purchTotalBs = fiscalPurchases.reduce((a, p) => a + p.totalVes, 0);
     const purchExemptBs = fiscalPurchases.reduce((a, p) => a + p.exemptUsd * p.exchangeRateUsed, 0);
-    const purchBase16Bs = fiscalPurchases.reduce((a, p) => a + p.taxableBase16Usd * p.exchangeRateUsed, 0);
-    const ivaCreditoBs = fiscalPurchases.reduce((a, p) => a + p.iva16Usd * p.exchangeRateUsed, 0);
+    const purchBase16Bs = fiscalPurchases.reduce((a, p) => a + (p.taxableBaseUsd ?? p.taxableBase16Usd) * p.exchangeRateUsed, 0);
+    const ivaCreditoBs = fiscalPurchases.reduce((a, p) => a + (p.ivaAmountUsd ?? p.iva16Usd) * p.exchangeRateUsed, 0);
     const ivaRetenidoBs = fiscalPurchases.reduce((a, p) => a + p.ivaWithheldUsd * p.exchangeRateUsed, 0);
 
     const netIvaPayableBs = Math.max(0, ivaDebitoBs - ivaCreditoBs);
@@ -113,7 +113,7 @@ export function FiscalSeniatModule({
 
     // ISLR estimation (Art. 52 LISLR Tarifa 2 Corporativa simplificada)
     const grossIncomeUsd = validSales.reduce((a, s) => a + (s.exemptBaseUsd + s.taxableBase16Usd + s.taxableBase8Usd), 0);
-    const estimatedCostUsd = purchases.reduce((a, p) => a + (p.exemptUsd + p.taxableBase16Usd), 0);
+    const estimatedCostUsd = purchases.reduce((a, p) => a + (p.exemptUsd + (p.taxableBaseUsd ?? p.taxableBase16Usd)), 0);
     const estimatedProfitUsd = Math.max(0, grossIncomeUsd - estimatedCostUsd * 0.65);
     const estimatedIslrRate = estimatedProfitUsd > 3000 ? 0.34 : estimatedProfitUsd > 2000 ? 0.22 : 0.15;
     const estimatedIslrUsd = Number((estimatedProfitUsd * estimatedIslrRate).toFixed(2));
@@ -236,8 +236,8 @@ export function FiscalSeniatModule({
         p.exchangeRateUsed.toFixed(2),
         p.totalVes.toFixed(2),
         (p.exemptUsd * p.exchangeRateUsed).toFixed(2),
-        (p.taxableBase16Usd * p.exchangeRateUsed).toFixed(2),
-        (p.iva16Usd * p.exchangeRateUsed).toFixed(2),
+        ((p.taxableBaseUsd ?? p.taxableBase16Usd) * p.exchangeRateUsed).toFixed(2),
+        ((p.ivaAmountUsd ?? p.iva16Usd) * p.exchangeRateUsed).toFixed(2),
         (p.ivaWithheldUsd * p.exchangeRateUsed).toFixed(2),
       ]),
     );
@@ -410,8 +410,8 @@ export function FiscalSeniatModule({
                       <div className="font-bold text-slate-900">{p.invoiceNumber}</div>
                       <div className="text-[10px] text-slate-500">{p.controlNumber}</div>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono-num">{formatBs(p.taxableBase16Usd * p.exchangeRateUsed)}</td>
-                    <td className="py-2.5 px-3 text-right font-mono-num font-semibold text-emerald-700">{formatBs(p.iva16Usd * p.exchangeRateUsed)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono-num">{formatBs((p.taxableBaseUsd ?? p.taxableBase16Usd) * p.exchangeRateUsed)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono-num font-semibold text-emerald-700">{formatBs((p.ivaAmountUsd ?? p.iva16Usd) * p.exchangeRateUsed)}</td>
                     <td className="py-2.5 px-3 text-right font-mono-num">{formatBs(p.ivaWithheldUsd * p.exchangeRateUsed)}</td>
                     <td className="py-2.5 px-4 text-right font-mono-num font-bold text-slate-900">{formatBs(p.totalVes)}</td>
                   </tr>

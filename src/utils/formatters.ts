@@ -1,7 +1,25 @@
 import type { PrinterBrand, SaleRecord } from '../types.ts';
 
+/**
+ * Redondeo matemático oficial (half-up / mitad hacia arriba alejándose de cero).
+ * Corrige desviaciones de punto flotante IEEE-754 (ej. 1.005 -> 1.01, 35.855 -> 35.86).
+ */
+export function roundOfficial(value: number, decimals = 2): number {
+  if (!Number.isFinite(value)) return 0;
+  const d = Math.max(0, Math.trunc(decimals));
+  if (value === 0) return 0;
+  const sign = value < 0 ? -1 : 1;
+  const abs = Math.abs(value);
+  const factor = Math.pow(10, d);
+  const scaled = Number(abs.toPrecision(15)) * factor;
+  const normalizedScaled = Number(scaled.toPrecision(15));
+  const rounded = Math.floor(normalizedScaled + 0.5);
+  const result = (sign * rounded) / factor;
+  return Object.is(result, -0) ? 0 : result;
+}
+
 export function formatUsd(amount: number): string {
-  const safe = Number.isFinite(amount) ? amount : 0;
+  const safe = roundOfficial(amount, 2);
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
@@ -11,7 +29,7 @@ export function formatUsd(amount: number): string {
 }
 
 export function formatBs(amount: number): string {
-  const safe = Number.isFinite(amount) ? amount : 0;
+  const safe = roundOfficial(amount, 2);
   return `${new Intl.NumberFormat('es-VE', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -96,10 +114,10 @@ export function buildFiscalPrinterCommands(sale: SaleRecord, brand: PrinterBrand
     cmds.push(`@OpenFiscalReceipt|A`);
     for (const item of sale.items) {
       const ivaPct = item.taxType === 'exempt_0' ? '0.00' : item.taxType === 'reduced_8' ? '8.00' : '16.00';
-      cmds.push(`@PrintLineItem|${item.name.slice(0, 28)}|${item.quantity.toFixed(2)}|${(item.unitPriceUsd * rate).toFixed(2)}|${ivaPct}|M`);
+      cmds.push(`@PrintLineItem|${item.name.slice(0, 28)}|${roundOfficial(item.quantity, 2).toFixed(2)}|${roundOfficial(item.unitPriceUsd * rate, 2).toFixed(2)}|${ivaPct}|M`);
     }
     cmds.push(`@Subtotal|P`);
-    cmds.push(`@TotalTender|${sale.paymentMethod}|${sale.totalVes.toFixed(2)}`);
+    cmds.push(`@TotalTender|${sale.paymentMethod}|${roundOfficial(sale.totalVes, 2).toFixed(2)}`);
     cmds.push(`@CloseFiscalReceipt`);
   } else {
     // ESC/POS Térmica No Fiscal (perfil exacto por ancho 80mm / 58mm y corte)

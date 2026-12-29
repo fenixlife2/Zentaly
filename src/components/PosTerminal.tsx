@@ -31,7 +31,7 @@ import type {
   SaleRecord,
   UserAccount,
 } from '../types.ts';
-import { formatBs, formatUsd } from '../utils/formatters.ts';
+import { formatBs, formatUsd, roundOfficial } from '../utils/formatters.ts';
 import { ReceiptPrintModal } from './ReceiptPrintModal.tsx';
 import { RegisterControlModal } from './RegisterControlModal.tsx';
 
@@ -210,13 +210,13 @@ export function PosTerminal({
         packLabel: row.product.packUnitLabel,
         factor: unitOpt.factor,
         quantity: row.quantity,
-        baseQuantity: Number((row.quantity * unitOpt.factor).toFixed(4)),
+        baseQuantity: roundOfficial(row.quantity * unitOpt.factor, 4),
         unitPriceUsd: unitOpt.priceUsd,
         discountPercent: row.discountPercent,
         taxType: isFiscalSale ? row.product.taxType : 'exempt_0',
-        subtotalUsd: Number(net.toFixed(2)),
-        taxUsd: Number(taxUsd.toFixed(2)),
-        totalUsd: Number((net + taxUsd).toFixed(2)),
+        subtotalUsd: roundOfficial(net, 2),
+        taxUsd: roundOfficial(taxUsd, 2),
+        totalUsd: roundOfficial(roundOfficial(net, 2) + roundOfficial(taxUsd, 2), 2),
       };
     });
   }, [syncedCart, isFiscalSale, settings]);
@@ -247,32 +247,35 @@ export function PosTerminal({
       }
     });
 
-    const beforeIgtf = exemptBaseUsd + taxableBase16Usd + taxableBase8Usd + iva16Usd + iva8Usd;
+    const beforeIgtf = roundOfficial(
+      exemptBaseUsd + taxableBase16Usd + taxableBase8Usd + iva16Usd + iva8Usd,
+      2,
+    );
     const igtf3Usd =
       isFiscalSale && applyIgtfCashUsd && paymentMethod === 'EFECTIVO_USD'
-        ? Number((beforeIgtf * (settings.igtfPercent / 100)).toFixed(2))
+        ? roundOfficial(beforeIgtf * (settings.igtfPercent / 100), 2)
         : 0;
-    const totalUsd = Number((beforeIgtf + igtf3Usd).toFixed(2));
-    const totalVes = Number((totalUsd * activeRate).toFixed(2));
+    const totalUsd = roundOfficial(beforeIgtf + igtf3Usd, 2);
+    const totalVes = roundOfficial(totalUsd * activeRate, 2);
     const totalQtyCount = syncedCart.reduce((acc, r) => acc + r.quantity, 0);
 
     return {
-      rawSubtotal: Number(rawSubtotal.toFixed(2)),
-      discountUsd: Number(discountUsd.toFixed(2)),
-      exemptBaseUsd: Number(exemptBaseUsd.toFixed(2)),
-      taxableBase16Usd: Number(taxableBase16Usd.toFixed(2)),
-      taxableBase8Usd: Number(taxableBase8Usd.toFixed(2)),
-      iva16Usd: Number(iva16Usd.toFixed(2)),
-      iva8Usd: Number(iva8Usd.toFixed(2)),
+      rawSubtotal: roundOfficial(rawSubtotal, 2),
+      discountUsd: roundOfficial(discountUsd, 2),
+      exemptBaseUsd: roundOfficial(exemptBaseUsd, 2),
+      taxableBase16Usd: roundOfficial(taxableBase16Usd, 2),
+      taxableBase8Usd: roundOfficial(taxableBase8Usd, 2),
+      iva16Usd: roundOfficial(iva16Usd, 2),
+      iva8Usd: roundOfficial(iva8Usd, 2),
       igtf3Usd,
       totalUsd,
       totalVes,
-      totalQtyCount: Number(totalQtyCount.toFixed(2)),
+      totalQtyCount: roundOfficial(totalQtyCount, 2),
     };
   }, [syncedCart, computedItems, isFiscalSale, applyIgtfCashUsd, paymentMethod, settings.igtfPercent, activeRate]);
 
   const receivedUsdNum = Number(amountReceivedInput || 0);
-  const changeUsd = Math.max(0, Number((receivedUsdNum - totals.totalUsd).toFixed(2)));
+  const changeUsd = Math.max(0, roundOfficial(receivedUsdNum - totals.totalUsd, 2));
 
   // Search filter
   const searchResults = useMemo(() => {
@@ -303,7 +306,7 @@ export function PosTerminal({
         const updated = [...prev];
         updated[existingIdx] = {
           ...updated[existingIdx],
-          quantity: Number((updated[existingIdx].quantity + qtyToAdd).toFixed(2)),
+          quantity: roundOfficial(updated[existingIdx].quantity + qtyToAdd, 2),
         };
         setSelectedRowIdx(existingIdx);
         return updated;
@@ -338,7 +341,7 @@ export function PosTerminal({
   };
 
   const updateRowQty = (idx: number, nextQty: number) => {
-    const safe = Math.max(0.01, Number(nextQty.toFixed(2)));
+    const safe = Math.max(0.01, roundOfficial(nextQty, 2));
     setCart((prev) => prev.map((row, i) => (i === idx ? { ...row, quantity: safe } : row)));
   };
 

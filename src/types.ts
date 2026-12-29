@@ -188,6 +188,18 @@ export interface SaleRecord {
   notes?: string;
 }
 
+export type PurchasePaymentTerms = 'CONTADO' | 'CREDITO' | 'MIXTO';
+
+export type PurchasePaymentMethod =
+  | 'EFECTIVO_USD'
+  | 'EFECTIVO_BS'
+  | 'TRANSFERENCIA_BS'
+  | 'PAGO_MOVIL_BS'
+  | 'ZELLE_USD'
+  | 'PUNTO_DEBITO_BS'
+  | 'DIVISAS_EUR'
+  | 'OTRO';
+
 export interface PurchaseRecord {
   id: string;
   date: string;
@@ -201,6 +213,17 @@ export interface PurchaseRecord {
   taxableBase16Usd: number;
   iva16Usd: number;
   ivaWithheldUsd: number; // Retención IVA 75% o 100%
+  taxableBaseUsd?: number; // Base imponible general (0%, 8%, 16%, 31%)
+  ivaRatePercent?: 0 | 8 | 16 | 31;
+  ivaAmountUsd?: number;
+  paymentTerms?: PurchasePaymentTerms;
+  paymentMethod?: PurchasePaymentMethod;
+  creditDays?: number;
+  dueDate?: string;
+  totalPaidUsd?: number;
+  totalPaidVes?: number;
+  accountsPayableUsd?: number; // Total CxP USD
+  accountsPayableVes?: number; // Total CxP Bs.
   totalUsd: number;
   totalVes: number;
   items: {
@@ -289,6 +312,10 @@ export interface ExchangeRatesState {
   activeRateSource: 'BCV_USD' | 'BCV_EUR' | 'REFERENCIAL';
   updatedAt: string;
   updatedBy: string;
+  rawBcvUsd?: number;
+  rawBcvEur?: number;
+  effectiveDate?: string;
+  apiSourceUrl?: string;
   history: {
     date: string;
     bcvUsd: number;
