@@ -560,7 +560,7 @@ async function startServer() {
       res.status(404).json({ error: 'Caja no encontrada.' });
       return;
     }
-    if (user.role === 'cashier' && user.assignedRegisterId && user.assignedRegisterId !== reg.id) {
+    if (user.role === 'cashier' && (!user.assignedRegisterId || user.assignedRegisterId !== reg.id)) {
       res.status(403).json({ error: 'No tiene permisos para operar otra caja.' });
       return;
     }
