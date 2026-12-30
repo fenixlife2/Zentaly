@@ -437,6 +437,17 @@ async function startServer() {
   });
 
   app.post('/api/clients/:id/abono', requireAuth, (req, res) => {
+    const user = getRequestUser(req)!;
+    if (user.role === 'cashier') {
+      const register = db.registers.find((item) => item.id === user.assignedRegisterId);
+      const session = register?.currentSessionId
+        ? db.sessions.find((item) => item.id === register.currentSessionId && item.status === 'ABIERTA' && item.cashierId === user.id)
+        : undefined;
+      if (!register || !session) {
+        res.status(403).json({ error: 'Debe tener abierta su caja asignada para registrar abonos.' });
+        return;
+      }
+    }
     const cli = db.clients.find((c) => c.id === req.params.id);
     if (!cli) {
       res.status(404).json({ error: 'Cliente no encontrado.' });
