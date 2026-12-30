@@ -337,6 +337,10 @@ async function startServer() {
       res.status(400).json({ error: 'El documento ya se encuentra anulado.' });
       return;
     }
+    if (user.role === 'cashier' && (sale.cashierId !== user.id || (user.assignedRegisterId && sale.registerId !== user.assignedRegisterId))) {
+      res.status(403).json({ error: 'Solo puede anular sus propios documentos de la caja asignada.' });
+      return;
+    }
     sale.status = 'ANULADA';
     const nowIso = new Date().toISOString();
     for (const item of sale.items) {
@@ -409,7 +413,12 @@ async function startServer() {
       return;
     }
     const { amountUsd } = req.body as { amountUsd: number };
-    cli.balanceUsd = roundOfficial(cli.balanceUsd - Number(amountUsd || 0), 2);
+    const amount = Number(amountUsd);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > cli.balanceUsd) {
+      res.status(400).json({ error: 'El abono debe ser positivo y no puede superar el saldo pendiente.' });
+      return;
+    }
+    cli.balanceUsd = roundOfficial(cli.balanceUsd - amount, 2);
     cli.balanceVes = roundOfficial(cli.balanceUsd * db.rates.bcvUsd, 2);
     saveDatabase(db);
     res.json({ client: cli });
