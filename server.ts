@@ -138,6 +138,9 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
       if (!Number.isFinite(available) || available < required) throw Object.assign(new Error('Inventario insuficiente para ' + product.name + '. Disponible: ' + available + '.'), { statusCode: 409 });
     }
   }
+  if (!['EFECTIVO_USD', 'PUNTO_DEBITO', 'PAGO_MOVIL_TRANSF', 'MIXTO', 'EFECTIVO_BS', 'CREDITO'].includes(saleInput.paymentMethod)) {
+    throw Object.assign(new Error('Método de pago inválido.'), { statusCode: 400 });
+  }
   const payment = saleInput.paymentBreakdown;
   if (!payment || Object.values(payment).some((amount) => !Number.isFinite(amount) || amount < 0)) throw Object.assign(new Error('Desglose de pago inválido.'), { statusCode: 400 });
   const saleAmounts = [saleInput.exchangeRateUsed, saleInput.totalUsd, saleInput.totalVes,
@@ -171,8 +174,10 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
     }
     const paymentMethods: Record<string, keyof PaymentBreakdown> = {
       EFECTIVO_USD: 'efectivoUsd',
+      EFECTIVO_BS: 'efectivoBs',
       PUNTO_DEBITO: 'puntoDebitoBs',
       PAGO_MOVIL_TRANSF: 'pagoMovilBs',
+      CREDITO: 'creditoUsd',
     };
     const primaryMethod = paymentMethods[saleInput.paymentMethod];
     if (primaryMethod && Object.entries(payment).some(([key, amount]) =>
