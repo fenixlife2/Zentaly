@@ -732,13 +732,31 @@ async function startServer() {
       return;
     }
 
-    const qty = Math.max(0, Number(quantity || 0));
+    const allowedMovementTypes = ['AJUSTE_ENTRADA', 'AJUSTE_SALIDA', 'TRASLADO_A_FISCAL', 'TRASLADO_A_NO_FISCAL', 'AUTOCONSUMO', 'RETIRO'];
+    if (!allowedMovementTypes.includes(movementType) || !['fiscal', 'no_fiscal'].includes(inventoryBucket)) {
+      res.status(400).json({ error: 'Tipo de movimiento o inventario inválido.' });
+      return;
+    }
+    const qty = Number(quantity);
+    if (!Number.isFinite(qty) || qty <= 0 || qty > 100000000) {
+      res.status(400).json({ error: 'La cantidad debe ser un número positivo y válido.' });
+      return;
+    }
+    const sourceStock = movementType === 'TRASLADO_A_FISCAL'
+      ? prod.stockNoFiscal
+      : movementType === 'TRASLADO_A_NO_FISCAL'
+        ? prod.stockFiscal
+        : inventoryBucket === 'fiscal' ? prod.stockFiscal : prod.stockNoFiscal;
+    if (movementType !== 'AJUSTE_ENTRADA' && sourceStock < qty) {
+      res.status(409).json({ error: 'Inventario insuficiente para completar el movimiento.' });
+      return;
+    }
     const nowIso = new Date().toISOString();
 
     if (movementType === 'TRASLADO_A_FISCAL') {
       const prevNoFiscal = prod.stockNoFiscal;
       const prevFiscal = prod.stockFiscal;
-      const actualMove = Math.min(qty, prevNoFiscal);
+      const actualMove = qty;
       prod.stockNoFiscal = Number((prevNoFiscal - actualMove).toFixed(4));
       prod.stockFiscal = Number((prevFiscal + actualMove).toFixed(4));
       db.kardex.unshift(
@@ -782,7 +800,7 @@ async function startServer() {
     } else if (movementType === 'TRASLADO_A_NO_FISCAL') {
       const prevFiscal = prod.stockFiscal;
       const prevNoFiscal = prod.stockNoFiscal;
-      const actualMove = Math.min(qty, prevFiscal);
+      const actualMove = qty;
       prod.stockFiscal = Number((prevFiscal - actualMove).toFixed(4));
       prod.stockNoFiscal = Number((prevNoFiscal + actualMove).toFixed(4));
       db.kardex.unshift(
@@ -828,7 +846,7 @@ async function startServer() {
       const next =
         movementType === 'AJUSTE_ENTRADA'
           ? Number((prev + qty).toFixed(4))
-          : Math.max(0, Number((prev - qty).toFixed(4)));
+          : Number((prev - qty).toFixed(4));
       if (inventoryBucket === 'fiscal') prod.stockFiscal = next;
       else prod.stockNoFiscal = next;
       db.kardex.unshift({
