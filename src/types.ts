@@ -114,18 +114,25 @@ export interface Client {
 
 export type PaymentMethodCode =
   | 'EFECTIVO_USD'
+  | 'EFECTIVO_BS'
   | 'PUNTO_DEBITO'
+  | 'BIOPAGO'
+  | 'TRANSFERENCIA_BS'
+  | 'ZELLE_USD'
+  | 'CASHEA_USD'
   | 'PAGO_MOVIL_TRANSF'
   | 'MIXTO'
-  | 'EFECTIVO_BS'
   | 'CREDITO';
 
 export interface PaymentBreakdown {
   efectivoUsd: number;
   efectivoBs: number;
   puntoDebitoBs: number;
+  biopagoBs: number;
+  transferenciaBs: number;
   pagoMovilBs: number;
   zelleUsd: number;
+  casheaUsd: number;
   creditoUsd: number;
 }
 
@@ -278,8 +285,11 @@ export interface RegisterSession {
     efectivoUsd: number;
     efectivoBs: number;
     puntoDebitoBs: number;
+    biopagoBs: number;
+    transferenciaBs: number;
     pagoMovilBs: number;
     zelleUsd: number;
+    casheaUsd: number;
     creditoUsd: number;
   };
   status: 'ABIERTA' | 'CERRADA';
