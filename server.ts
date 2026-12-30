@@ -120,6 +120,15 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
     if (!originSession) {
       throw Object.assign(new Error('La sesión de caja original de la venta offline no existe o no corresponde al cajero.'), { statusCode: 409 });
     }
+    const offlineSaleTimestamp = Date.parse(saleInput.date);
+    const sessionOpenedAt = Date.parse(originSession.openedAt);
+    const sessionClosedAt = originSession.closedAt ? Date.parse(originSession.closedAt) : Date.now();
+    const clockToleranceMs = 5 * 60 * 1000;
+    if (!Number.isFinite(sessionOpenedAt) || !Number.isFinite(sessionClosedAt) ||
+        offlineSaleTimestamp < sessionOpenedAt - clockToleranceMs ||
+        offlineSaleTimestamp > sessionClosedAt + clockToleranceMs) {
+      throw Object.assign(new Error('La fecha de la venta offline no corresponde al horario de la sesión de caja original.'), { statusCode: 409 });
+    }
   }
   if (!isQuote && saleInput.status === 'COMPLETADA' && !saleInput.offlineCreated &&
       (register.status !== 'ABIERTA' || !activeSession)) {
