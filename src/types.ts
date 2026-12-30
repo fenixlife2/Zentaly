@@ -165,6 +165,7 @@ export interface SaleRecord {
   zReportNumber?: string;
   date: string;
   registerId: string;
+  sessionId?: string; // originating cash session; retained for offline sync and later refund audit
   registerName: string;
   cashierId: string;
   cashierName: string;
