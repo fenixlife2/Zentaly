@@ -63,6 +63,10 @@ export function cacheBootstrap(data: AppBootstrapData): void {
   }
 }
 
+export function clearCachedBootstrap(): void {
+  localStorage.removeItem(CACHED_BOOTSTRAP_KEY);
+}
+
 export function getCachedBootstrap(): AppBootstrapData | null {
   try {
     const raw = localStorage.getItem(CACHED_BOOTSTRAP_KEY);
