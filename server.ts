@@ -597,6 +597,8 @@ async function startServer() {
       return;
     }
     const nowIso = new Date().toISOString();
+    const amountAlreadyPaidUsd = roundOfficial(sale.totalUsd - (sale.paymentBreakdown.creditoUsd || 0), 2);
+    sale.refundStatus = amountAlreadyPaidUsd > 0.02 ? 'PENDIENTE' : 'COMPLETADO';
     sale.status = 'ANULADA';
     sale.voidedAt = nowIso;
     sale.voidedBy = user.id;
@@ -633,6 +635,99 @@ async function startServer() {
     }
     saveDatabase(db);
     res.json({ sale });
+  });
+
+  // Register a refund only after the administrator confirms the money was actually returned.
+  app.post('/api/sales/:id/refund', requireAdmin, (req, res) => {
+    const user = getRequestUser(req)!;
+    const sale = db.sales.find((item) => item.id === req.params.id);
+    if (!sale) { res.status(404).json({ error: 'Venta no encontrada.' }); return; }
+    if (sale.status !== 'ANULADA') { res.status(409).json({ error: 'Primero debe realizar la anulación administrativa de la venta.' }); return; }
+    if (sale.refundStatus !== 'PENDIENTE') {
+      res.status(409).json({ error: 'La venta no tiene un reembolso pendiente o ya fue reembolsada.' });
+      return;
+    }
+    const original = sale.paymentBreakdown;
+    const raw = req.body?.refundBreakdown as Partial<PaymentBreakdown> | undefined;
+    if (!raw || typeof raw !== 'object') { res.status(400).json({ error: 'Indique el desglose real del reembolso.' }); return; }
+    const refund: PaymentBreakdown = {
+      efectivoUsd: raw.efectivoUsd ?? 0,
+      efectivoBs: raw.efectivoBs ?? 0,
+      puntoDebitoBs: raw.puntoDebitoBs ?? 0,
+      biopagoBs: raw.biopagoBs ?? 0,
+      transferenciaBs: raw.transferenciaBs ?? 0,
+      pagoMovilBs: raw.pagoMovilBs ?? 0,
+      zelleUsd: raw.zelleUsd ?? 0,
+      casheaUsd: raw.casheaUsd ?? 0,
+      creditoUsd: 0,
+    };
+    if (Object.values(refund).some((amount) => typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0)) {
+      res.status(400).json({ error: 'Los importes del reembolso deben ser números válidos y no negativos.' }); return;
+    }
+    const fields: (keyof PaymentBreakdown)[] = [
+      'efectivoUsd', 'efectivoBs', 'puntoDebitoBs', 'biopagoBs',
+      'transferenciaBs', 'pagoMovilBs', 'zelleUsd', 'casheaUsd',
+    ];
+    for (const field of fields) {
+      if (refund[field] > (original[field] || 0) + 0.01) {
+        res.status(409).json({ error: 'No puede reembolsar por un medio más de lo originalmente cobrado (' + field + ').' }); return;
+      }
+    }
+    const refundedUsdEquivalent = roundOfficial(
+      refund.efectivoUsd + refund.zelleUsd + refund.casheaUsd +
+      (refund.efectivoBs + refund.puntoDebitoBs + refund.biopagoBs + refund.transferenciaBs + refund.pagoMovilBs) / sale.exchangeRateUsed,
+      2,
+    );
+    const amountPaidUsd = roundOfficial(sale.totalUsd - (original.creditoUsd || 0), 2);
+    if (Math.abs(refundedUsdEquivalent - amountPaidUsd) > 0.02) {
+      res.status(409).json({ error: 'El desglose del reembolso debe cubrir exactamente el importe efectivamente pagado. El crédito del cliente ya se revierte por separado.' });
+      return;
+    }
+    const register = db.registers.find((item) => item.id === sale.registerId);
+    const activeSession = register?.currentSessionId
+      ? db.sessions.find((item) => item.id === register.currentSessionId && item.registerId === sale.registerId && item.status === 'ABIERTA')
+      : undefined;
+    if (activeSession && (
+      refund.efectivoUsd > activeSession.expectedUsd + 0.001 ||
+      refund.efectivoBs > activeSession.expectedBs + 0.001
+    )) {
+      res.status(409).json({ error: 'El efectivo disponible en la caja abierta no alcanza para entregar este reembolso. Registre la devolución desde una caja con fondos suficientes.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    const movements: CashMovement[] = [];
+    const addCashRefund = (currency: 'USD' | 'VES', amount: number) => {
+      if (amount <= 0) return;
+      movements.push({
+        id: 'cm-refund-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+        registerId: sale.registerId,
+        registerCode: register?.code || sale.registerName,
+        sessionId: activeSession?.id,
+        saleId: sale.id,
+        date: now,
+        type: 'DEVOLUCION_CLIENTE',
+        currency,
+        amount: roundOfficial(amount, 2),
+        reason: 'Reembolso de venta anulada ' + sale.invoiceNumber,
+        userId: user.id,
+        userName: user.name,
+      });
+    };
+    addCashRefund('USD', refund.efectivoUsd);
+    addCashRefund('VES', refund.efectivoBs);
+    if (!db.cashMovements) db.cashMovements = [];
+    db.cashMovements.unshift(...movements);
+    if (activeSession) {
+      activeSession.expectedUsd = roundOfficial(activeSession.expectedUsd - refund.efectivoUsd, 2);
+      activeSession.expectedBs = roundOfficial(activeSession.expectedBs - refund.efectivoBs, 2);
+    }
+    sale.refundBreakdown = refund;
+    sale.refundStatus = 'COMPLETADO';
+    sale.refundedAt = now;
+    sale.refundedBy = user.id;
+    sale.refundedByName = user.name;
+    saveDatabase(db);
+    res.json({ sale, movements });
   });
 
   // Clients (Cashier & Admin can register/update clients for billing)
