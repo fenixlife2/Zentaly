@@ -1,6 +1,30 @@
 import type { PaymentBreakdown } from '../types.ts';
 import { roundOfficial } from './formatters.ts';
 
+const PAYMENT_FIELDS: (keyof PaymentBreakdown)[] = [
+  'efectivoUsd',
+  'efectivoBs',
+  'puntoDebitoBs',
+  'biopagoBs',
+  'transferenciaBs',
+  'pagoMovilBs',
+  'zelleUsd',
+  'casheaUsd',
+  'creditoUsd',
+];
+
+/** Fill fields introduced by newer app versions without changing valid historical amounts. */
+export function normalizePaymentBreakdown(
+  payment?: Partial<PaymentBreakdown> | null,
+): PaymentBreakdown {
+  const normalized = {} as PaymentBreakdown;
+  for (const field of PAYMENT_FIELDS) {
+    const value = payment?.[field];
+    normalized[field] = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  }
+  return normalized;
+}
+
 const REFUNDABLE_FIELDS: (keyof PaymentBreakdown)[] = [
   'efectivoUsd',
   'efectivoBs',
