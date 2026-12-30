@@ -47,6 +47,7 @@ import type {
   PurchaseRecord,
   RubroTemplate,
   SaleRecord,
+  PaymentBreakdown,
   UserAccount,
 } from './types.ts';
 
@@ -260,6 +261,11 @@ export default function App() {
 
   const handleVoidSale = async (saleId: string) => {
     await posApi.voidSale(user.id, saleId);
+    await refreshBootstrap(user.id);
+  };
+
+  const handleRefundSale = async (saleId: string, refundBreakdown: PaymentBreakdown) => {
+    await posApi.refundSale(user.id, saleId, refundBreakdown);
     await refreshBootstrap(user.id);
   };
 
@@ -632,6 +638,7 @@ export default function App() {
               printers={data.printers}
               cashMovements={data.cashMovements || []}
               onVoidSale={handleVoidSale}
+              onRefundSale={handleRefundSale}
               onOpenRegisterControl={(regId) => setControlRegId(regId)}
             />
           ) : isAdmin && adminSection === 'INVENTARIO' ? (
