@@ -273,12 +273,12 @@ export function ReceiptPrintModal({
             {zReport && (
               <div className="space-y-1.5">
                 <div className="text-center font-bold text-xs border-b border-dashed border-slate-400 pb-2">
-                  REPORTE Z — CIERRE FISCAL DIARIO
+                  RESUMEN Z INTERNO — NO ES CIERRE DE IMPRESORA FISCAL
                 </div>
                 <div className="flex justify-between"><span>N° Reporte Z:</span><span className="font-bold">{zReport.zNumber}</span></div>
                 <div className="flex justify-between"><span>Fecha Emisión:</span><span>{formatDateTime(zReport.issuedAt)}</span></div>
                 <div className="flex justify-between"><span>Caja:</span><span>{zReport.registerCode}</span></div>
-                <div className="flex justify-between"><span>Serial Máquina:</span><span>{zReport.printerSerial}</span></div>
+                <div className="flex justify-between"><span>Serial configurado:</span><span>{zReport.printerSerial}</span></div>
                 <div className="border-t border-dashed border-slate-400 pt-1.5 mt-1.5 flex justify-between">
                   <span>Factura Inicial:</span><span>{zReport.firstInvoice}</span>
                 </div>
