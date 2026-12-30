@@ -1039,7 +1039,9 @@ export function PosTerminal({
                     type="number"
                     min="0"
                     step="0.01"
-                    value={amountReceivedInput}
+                    value={paymentMethod === 'EFECTIVO_BS'
+                      ? Math.max(receivedBsNum, totals.totalVes)
+                      : Math.max(receivedUsdNum, totals.totalUsd)}
                     onChange={(e) => setAmountReceivedInput(e.target.value)}
                     className="w-28 px-2 py-1 text-right font-mono-num text-xs font-bold text-slate-900 border border-slate-300 rounded-md focus:outline-none focus:border-[#EA580C]"
                   />
