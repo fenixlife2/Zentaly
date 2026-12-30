@@ -24,6 +24,7 @@ import {
 import { roundOfficial } from './src/utils/formatters.ts';
 import {
   calculatePaymentUsdEquivalent,
+  normalizePaymentBreakdown,
   refundDoesNotExceedOriginal,
   refundMatchesPaidAmount,
 } from './src/utils/payments.ts';
@@ -49,6 +50,19 @@ function saveDatabase(data: AppBootstrapData) {
 }
 
 let db: AppBootstrapData = loadDatabaseFromSqlite();
+
+// Backward-compatible, in-memory normalization for SQLite records created before
+// the additional payment methods existed. Existing amounts are preserved; only
+// absent or invalid fields receive a zero default.
+for (const sale of db.sales || []) {
+  sale.paymentBreakdown = normalizePaymentBreakdown(sale.paymentBreakdown);
+  if (sale.refundBreakdown) {
+    sale.refundBreakdown = normalizePaymentBreakdown(sale.refundBreakdown);
+  }
+}
+for (const session of db.sessions || []) {
+  session.byMethod = normalizePaymentBreakdown(session.byMethod);
+}
 
 const activeSessions = new Map<string, { userId: string; expiresAt: number }>();
 const loginAttempts = new Map<string, { count: number; windowStartedAt: number; blockedUntil?: number }>();
