@@ -185,6 +185,9 @@ export interface SaleRecord {
   offlineCreated?: boolean;
   syncedAt?: string;
   status: 'COMPLETADA' | 'ANULADA' | 'SUSPENDIDA';
+  voidedAt?: string;
+  voidedBy?: string;
+  voidedByName?: string;
   notes?: string;
 }
 
