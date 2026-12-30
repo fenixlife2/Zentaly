@@ -284,11 +284,13 @@ export function ReceiptPrintModal({
                 </div>
                 <div className="flex justify-between"><span>Factura Final:</span><span>{zReport.lastInvoice}</span></div>
                 <div className="flex justify-between"><span>Cant. Facturas:</span><span>{zReport.invoicesCount}</span></div>
-                <div className="flex justify-between"><span>Notas Crédito:</span><span>{zReport.creditNotesCount}</span></div>
+                <div className="flex justify-between"><span>Documentos anulados:</span><span>{zReport.creditNotesCount}</span></div>
                 <div className="border-t border-dashed border-slate-400 pt-1.5 mt-1.5 space-y-1">
                   <div className="flex justify-between"><span>Ventas Exentas:</span><span>{formatBs(zReport.exemptSalesBs)}</span></div>
                   <div className="flex justify-between"><span>Base Imp. 16%:</span><span>{formatBs(zReport.taxableBase16Bs)}</span></div>
                   <div className="flex justify-between"><span>IVA Débito 16%:</span><span>{formatBs(zReport.iva16Bs)}</span></div>
+                  <div className="flex justify-between"><span>Base Imp. 8%:</span><span>{formatBs(zReport.taxableBase8Bs || 0)}</span></div>
+                  <div className="flex justify-between"><span>IVA Débito 8%:</span><span>{formatBs(zReport.iva8Bs || 0)}</span></div>
                   <div className="flex justify-between"><span>IGTF Percibido 3%:</span><span>{formatBs(zReport.igtf3Bs)}</span></div>
                   <div className="flex justify-between font-bold text-xs border-t border-slate-300 pt-1">
                     <span>TOTAL Z (BS):</span><span>{formatBs(zReport.totalSalesBs)}</span>
