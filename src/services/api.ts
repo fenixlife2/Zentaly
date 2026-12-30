@@ -5,6 +5,7 @@ import type {
   PrinterConfig,
   Product,
   PurchaseRecord,
+  PaymentBreakdown,
   RubroTemplate,
   SaleRecord,
   UserAccount,
@@ -115,6 +116,12 @@ export const posApi = {
     apiFetch<{ synced: SaleRecord[] }>('/api/sales/sync-offline', { method: 'POST', body: JSON.stringify({ sales }) }, userId),
   voidSale: (userId: string, saleId: string) =>
     apiFetch<{ sale: SaleRecord }>(`/api/sales/${saleId}/void`, { method: 'POST' }, userId),
+  refundSale: (userId: string, saleId: string, refundBreakdown: PaymentBreakdown) =>
+    apiFetch<{ sale: SaleRecord; movements: AppBootstrapData['cashMovements'] }>(
+      `/api/sales/${saleId}/refund`,
+      { method: 'POST', body: JSON.stringify({ refundBreakdown }) },
+      userId,
+    ),
   saveClient: (userId: string, client: Partial<Client>) =>
     apiFetch<{ client: Client }>('/api/clients', { method: 'POST', body: JSON.stringify(client) }, userId),
   abonoClient: (userId: string, clientId: string, amountUsd: number) =>
