@@ -63,3 +63,30 @@ test('exige que el reembolso cubra lo pagado y no el crédito revertido', () => 
   assert.equal(refundMatchesPaidAmount(fullRefund, 10, 2, 100), true);
   assert.equal(refundMatchesPaidAmount(shortRefund, 10, 2, 100), false);
 });
+
+
+test('normaliza registros históricos que no tenían los nuevos medios de pago', async () => {
+  const { normalizePaymentBreakdown } = await import('../src/utils/payments.ts');
+  const legacy = normalizePaymentBreakdown({
+    efectivoUsd: 12,
+    efectivoBs: 500,
+    puntoDebitoBs: 100,
+    pagoMovilBs: 0,
+    zelleUsd: 2,
+    creditoUsd: 3,
+  });
+  assert.equal(legacy.efectivoUsd, 12);
+  assert.equal(legacy.efectivoBs, 500);
+  assert.equal(legacy.biopagoBs, 0);
+  assert.equal(legacy.transferenciaBs, 0);
+  assert.equal(legacy.casheaUsd, 0);
+  assert.equal(legacy.zelleUsd, 2);
+  assert.equal(normalizePaymentBreakdown(undefined).efectivoUsd, 0);
+});
+
+test('normalizar no borra importes históricos válidos ni convierte números finitos en cero', async () => {
+  const { normalizePaymentBreakdown } = await import('../src/utils/payments.ts');
+  const normalized = normalizePaymentBreakdown({ efectivoUsd: 0.01, casheaUsd: 9.75 });
+  assert.equal(normalized.efectivoUsd, 0.01);
+  assert.equal(normalized.casheaUsd, 9.75);
+});
