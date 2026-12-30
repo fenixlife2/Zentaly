@@ -91,7 +91,7 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   if (!['FACTURA_FISCAL', 'NOTA_ENTREGA_NO_FISCAL', 'NOTA_CREDITO', 'COTIZACION'].includes(saleInput.documentKind)) throw Object.assign(new Error('Tipo de documento inválido.'), { statusCode: 400 });
   const register = db.registers.find((r) => r.id === saleInput.registerId);
   if (!register) throw Object.assign(new Error('Caja no encontrada.'), { statusCode: 400 });
-  if (actor.role === 'cashier' && actor.assignedRegisterId && actor.assignedRegisterId !== register.id) throw Object.assign(new Error('No puede registrar ventas en otra caja.'), { statusCode: 403 });
+  if (actor.role === 'cashier' && (!actor.assignedRegisterId || actor.assignedRegisterId !== register.id)) throw Object.assign(new Error('No puede registrar ventas fuera de su caja asignada.'), { statusCode: 403 });
   const requiredByProduct = new Map<string, number>();
   for (const item of saleInput.items) {
     if (!item.productId || !Number.isFinite(item.baseQuantity) || item.baseQuantity <= 0) throw Object.assign(new Error('Producto o cantidad inválida en la venta.'), { statusCode: 400 });
@@ -313,7 +313,7 @@ async function startServer() {
       res.status(400).json({ error: 'El documento ya se encuentra anulado.' });
       return;
     }
-    if (user.role === 'cashier' && (sale.cashierId !== user.id || (user.assignedRegisterId && sale.registerId !== user.assignedRegisterId))) {
+    if (user.role === 'cashier' && (!user.assignedRegisterId || sale.cashierId !== user.id || sale.registerId !== user.assignedRegisterId)) {
       res.status(403).json({ error: 'Solo puede anular sus propios documentos de la caja asignada.' });
       return;
     }
@@ -352,29 +352,52 @@ async function startServer() {
 
   // Clients (Cashier & Admin can register/update clients for billing)
   app.post('/api/clients', requireAuth, (req, res) => {
+    const user = getRequestUser(req)!;
     const clientData = req.body as Omit<ClientPayload, 'id'> & { id?: string };
+    if (!clientData || typeof clientData.name !== 'string' || !clientData.name.trim()) {
+      res.status(400).json({ error: 'El nombre del cliente es obligatorio.' });
+      return;
+    }
     const nowIso = new Date().toISOString();
     if (clientData.id) {
       const idx = db.clients.findIndex((c) => c.id === clientData.id);
-      if (idx >= 0) {
-        db.clients[idx] = { ...db.clients[idx], ...clientData } as typeof db.clients[number];
-        saveDatabase(db);
-        res.json({ client: db.clients[idx] });
-        return;
+      if (idx < 0) { res.status(404).json({ error: 'Cliente no encontrado.' }); return; }
+      const current = db.clients[idx];
+      const safeChanges = {
+        rifOrCedula: clientData.rifOrCedula,
+        name: clientData.name.trim(),
+        tier: clientData.tier,
+        discountPercent: Number(clientData.discountPercent ?? current.discountPercent),
+        phone: clientData.phone,
+        address: clientData.address,
+        email: clientData.email,
+      };
+      if (user.role === 'admin') {
+        db.clients[idx] = { ...current, ...safeChanges,
+          creditLimitUsd: Number(clientData.creditLimitUsd ?? current.creditLimitUsd),
+          balanceUsd: Number(clientData.balanceUsd ?? current.balanceUsd),
+          balanceVes: Number(clientData.balanceVes ?? current.balanceVes),
+        };
+      } else {
+        db.clients[idx] = { ...current, ...safeChanges };
       }
+      saveDatabase(db);
+      res.json({ client: db.clients[idx] });
+      return;
     }
+    const creditLimitUsd = user.role === 'admin' ? Number(clientData.creditLimitUsd || 0) : 0;
     const newClient = {
       id: `cli-${Date.now()}`,
       rifOrCedula: clientData.rifOrCedula || 'V-00.000.000',
-      name: clientData.name || 'Cliente Nuevo',
+      name: clientData.name.trim(),
       tier: clientData.tier || 'Detal',
       discountPercent: Number(clientData.discountPercent || 0),
       phone: clientData.phone || '',
       address: clientData.address || '',
       email: clientData.email || '',
-      creditLimitUsd: Number(clientData.creditLimitUsd || 0),
-      balanceUsd: Number(clientData.balanceUsd || 0),
-      balanceVes: Number(clientData.balanceVes || 0),
+      creditLimitUsd,
+      balanceUsd: 0,
+      balanceVes: 0,
       createdAt: nowIso,
     };
     db.clients.push(newClient);
@@ -405,11 +428,19 @@ async function startServer() {
       res.status(404).json({ error: 'Caja no encontrada.' });
       return;
     }
-    if (user.role === 'cashier' && user.assignedRegisterId && user.assignedRegisterId !== reg.id) {
-      res.status(403).json({ error: 'No tiene permisos para abrir otra caja.' });
+    if (user.role === 'cashier' && (!user.assignedRegisterId || user.assignedRegisterId !== reg.id)) {
+      res.status(403).json({ error: 'No tiene permisos para abrir una caja no asignada.' });
+      return;
+    }
+    if (reg.status === 'ABIERTA' || reg.currentSessionId) {
+      res.status(409).json({ error: 'La caja ya tiene una sesión abierta.' });
       return;
     }
     const { openingUsd, openingBs } = req.body as { openingUsd: number; openingBs: number };
+    if (!Number.isFinite(Number(openingUsd)) || Number(openingUsd) < 0 || !Number.isFinite(Number(openingBs)) || Number(openingBs) < 0) {
+      res.status(400).json({ error: 'Los montos de apertura deben ser números válidos y no negativos.' });
+      return;
+    }
     const nowIso = new Date().toISOString();
     const sessionId = `sess-${Date.now()}`;
     reg.status = 'ABIERTA';
@@ -457,12 +488,21 @@ async function startServer() {
       res.status(404).json({ error: 'Caja no encontrada.' });
       return;
     }
-    if (user.role === 'cashier' && user.assignedRegisterId && user.assignedRegisterId !== reg.id) {
-      res.status(403).json({ error: 'No tiene permisos para cerrar otra caja.' });
+    if (user.role === 'cashier' && (!user.assignedRegisterId || user.assignedRegisterId !== reg.id)) {
+      res.status(403).json({ error: 'No tiene permisos para cerrar una caja no asignada.' });
       return;
     }
     const { countedUsd, countedBs, notes } = req.body as { countedUsd: number; countedBs: number; notes?: string };
-    const session = db.sessions.find((s) => s.id === reg.currentSessionId);
+    const session = db.sessions.find((s) => s.id === reg.currentSessionId && s.status === 'ABIERTA');
+    if (!session) { res.status(409).json({ error: 'La caja no tiene una sesión abierta para cerrar.' }); return; }
+    if (user.role === 'cashier' && session.cashierId !== user.id) {
+      res.status(403).json({ error: 'Solo puede cerrar la sesión que usted abrió.' });
+      return;
+    }
+    if (!Number.isFinite(Number(countedUsd)) || Number(countedUsd) < 0 || !Number.isFinite(Number(countedBs)) || Number(countedBs) < 0) {
+      res.status(400).json({ error: 'Los montos de cierre deben ser números válidos y no negativos.' });
+      return;
+    }
     const nowIso = new Date().toISOString();
     if (session) {
       session.closedAt = nowIso;
