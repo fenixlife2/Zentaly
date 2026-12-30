@@ -531,8 +531,11 @@ async function startServer() {
       res.status(409).json({ error: 'No se puede anular: no se encontró el cliente asociado al saldo a crédito.' });
       return;
     }
-    sale.status = 'ANULADA';
     const nowIso = new Date().toISOString();
+    sale.status = 'ANULADA';
+    sale.voidedAt = nowIso;
+    sale.voidedBy = user.id;
+    sale.voidedByName = user.name;
     for (const { item, product } of productsToRestore) {
       const prevBal = sale.isFiscal ? product.stockFiscal : product.stockNoFiscal;
       const newBal = Number((prevBal + item.baseQuantity).toFixed(4));
