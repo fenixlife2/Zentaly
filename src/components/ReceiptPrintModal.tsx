@@ -275,7 +275,11 @@ export function ReceiptPrintModal({
                     {(sale.paymentBreakdown.casheaUsd || 0) > 0 && <div>Cashea: {formatUsd(sale.paymentBreakdown.casheaUsd || 0)}</div>}
                     {sale.paymentBreakdown.creditoUsd > 0 && <div>Crédito cliente: {formatUsd(sale.paymentBreakdown.creditoUsd)}</div>}
                   </div>
-                  <div>Recibido: {formatUsd(sale.amountReceivedUsd)} · Vuelto: {formatUsd(sale.changeUsd)}</div>
+                  {sale.paymentMethod === 'EFECTIVO_BS'
+                    ? <div>Recibido: {formatBs(sale.amountReceivedBs || sale.totalVes)} · Vuelto: {formatBs(sale.changeBs || 0)}</div>
+                    : sale.paymentMethod === 'EFECTIVO_USD'
+                    ? <div>Recibido: {formatUsd(sale.amountReceivedUsd)} · Vuelto: {formatUsd(sale.changeUsd)}</div>
+                    : <div>Total aplicado: {formatUsd(sale.totalUsd)} · {formatBs(sale.totalVes)}</div>}
                   <div className="pt-1 font-bold">
                     {sale.isFiscal
                       ? `MÁQUINA FISCAL: ${sale.fiscalPrinterSerial || printer?.serialNumber || 'Z1B8014923'}`
