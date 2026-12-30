@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyRound, Lock, ShieldCheck, Store, User, UserCog } from 'lucide-react';
+import { KeyRound, Lock, ShieldCheck, User } from 'lucide-react';
 import { posApi } from '../services/api.ts';
 import type { UserAccount } from '../types.ts';
 
