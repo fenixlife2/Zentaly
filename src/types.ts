@@ -114,18 +114,25 @@ export interface Client {
 
 export type PaymentMethodCode =
   | 'EFECTIVO_USD'
+  | 'EFECTIVO_BS'
   | 'PUNTO_DEBITO'
+  | 'BIOPAGO'
+  | 'TRANSFERENCIA_BS'
+  | 'ZELLE_USD'
+  | 'CASHEA_USD'
   | 'PAGO_MOVIL_TRANSF'
   | 'MIXTO'
-  | 'EFECTIVO_BS'
   | 'CREDITO';
 
 export interface PaymentBreakdown {
   efectivoUsd: number;
   efectivoBs: number;
   puntoDebitoBs: number;
+  biopagoBs: number;
+  transferenciaBs: number;
   pagoMovilBs: number;
   zelleUsd: number;
+  casheaUsd: number;
   creditoUsd: number;
 }
 
@@ -158,6 +165,7 @@ export interface SaleRecord {
   zReportNumber?: string;
   date: string;
   registerId: string;
+  sessionId?: string; // originating cash session; retained for offline sync and later refund audit
   registerName: string;
   cashierId: string;
   cashierName: string;
@@ -181,10 +189,20 @@ export interface SaleRecord {
   paymentBreakdown: PaymentBreakdown;
   amountReceivedUsd: number;
   changeUsd: number;
+  amountReceivedBs?: number;
+  changeBs?: number;
   isFiscal: boolean;
   offlineCreated?: boolean;
   syncedAt?: string;
   status: 'COMPLETADA' | 'ANULADA' | 'SUSPENDIDA';
+  voidedAt?: string;
+  voidedBy?: string;
+  voidedByName?: string;
+  refundStatus?: 'PENDIENTE' | 'COMPLETADO' | 'NO_APLICA';
+  refundBreakdown?: PaymentBreakdown;
+  refundedAt?: string;
+  refundedBy?: string;
+  refundedByName?: string;
   notes?: string;
 }
 
@@ -275,8 +293,11 @@ export interface RegisterSession {
     efectivoUsd: number;
     efectivoBs: number;
     puntoDebitoBs: number;
+    biopagoBs: number;
+    transferenciaBs: number;
     pagoMovilBs: number;
     zelleUsd: number;
+    casheaUsd: number;
     creditoUsd: number;
   };
   status: 'ABIERTA' | 'CERRADA';
@@ -299,6 +320,8 @@ export interface ZReport {
   exemptSalesBs: number;
   taxableBase16Bs: number;
   iva16Bs: number;
+  taxableBase8Bs?: number;
+  iva8Bs?: number;
   igtf3Bs: number;
   totalSalesBs: number;
   totalSalesUsd: number;
@@ -322,6 +345,7 @@ export interface ExchangeRatesState {
     bcvEur: number;
     referentialUsd: number;
     source: string;
+    activeRateSource?: 'BCV_USD' | 'BCV_EUR' | 'REFERENCIAL';
   }[];
 }
 
@@ -394,8 +418,9 @@ export interface CashMovement {
   registerId: string;
   registerCode: string;
   sessionId?: string;
+  saleId?: string;
   date: string;
-  type: 'INGRESO_EFECTIVO' | 'RETIRO_BOVEDA' | 'GASTO_CAJA_CHICA';
+  type: 'INGRESO_EFECTIVO' | 'RETIRO_BOVEDA' | 'GASTO_CAJA_CHICA' | 'DEVOLUCION_CLIENTE';
   currency: 'USD' | 'VES';
   amount: number;
   reason: string;

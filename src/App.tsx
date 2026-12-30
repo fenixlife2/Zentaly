@@ -27,6 +27,7 @@ import { RegisterControlModal } from './components/RegisterControlModal.tsx';
 import { SettingsModule } from './components/SettingsModule.tsx';
 import {
   cacheBootstrap,
+  clearCachedBootstrap,
   enqueueOfflineSale,
   getCachedBootstrap,
   getOfflineQueue,
@@ -46,6 +47,7 @@ import type {
   PurchaseRecord,
   RubroTemplate,
   SaleRecord,
+  PaymentBreakdown,
   UserAccount,
 } from './types.ts';
 
@@ -103,11 +105,16 @@ export default function App() {
       setData(fresh);
       cacheBootstrap(fresh);
     } catch (err) {
-      const cached = getCachedBootstrap();
-      if (cached) {
-        setData(cached);
+      const message = err instanceof Error ? err.message : 'No se pudo cargar la información del servidor.';
+      if (message.includes('Sesión no válida') || message.includes('Sesión vencida')) {
+        saveUserSession(null);
+        clearCachedBootstrap();
+        setUser(null);
+        setData(null);
       } else {
-        setLoadError(err instanceof Error ? err.message : 'No se pudo cargar la información del servidor.');
+        const cached = getCachedBootstrap();
+        if (cached) setData(cached);
+        else setLoadError(message);
       }
     } finally {
       setLoading(false);
@@ -121,6 +128,7 @@ export default function App() {
   }, [user, refreshBootstrap]);
 
   const handleLogin = (loggedUser: Omit<UserAccount, 'pin'>) => {
+    clearCachedBootstrap();
     saveUserSession(loggedUser);
     setUser(loggedUser);
     setAdminSection('VENTAS_CAJAS');
@@ -128,7 +136,9 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    void posApi.logout().catch(() => undefined);
     saveUserSession(null);
+    clearCachedBootstrap();
     setUser(null);
     setData(null);
   };
@@ -251,6 +261,11 @@ export default function App() {
 
   const handleVoidSale = async (saleId: string) => {
     await posApi.voidSale(user.id, saleId);
+    await refreshBootstrap(user.id);
+  };
+
+  const handleRefundSale = async (saleId: string, refundBreakdown: PaymentBreakdown) => {
+    await posApi.refundSale(user.id, saleId, refundBreakdown);
     await refreshBootstrap(user.id);
   };
 
@@ -623,6 +638,7 @@ export default function App() {
               printers={data.printers}
               cashMovements={data.cashMovements || []}
               onVoidSale={handleVoidSale}
+              onRefundSale={handleRefundSale}
               onOpenRegisterControl={(regId) => setControlRegId(regId)}
             />
           ) : isAdmin && adminSection === 'INVENTARIO' ? (

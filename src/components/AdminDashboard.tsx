@@ -20,6 +20,7 @@ import type {
   ExchangeRatesState,
   PrinterConfig,
   Product,
+  PaymentBreakdown,
   RegisterSession,
   SaleRecord,
 } from '../types.ts';
@@ -36,6 +37,7 @@ interface AdminDashboardProps {
   printers: PrinterConfig[];
   cashMovements?: CashMovement[];
   onVoidSale: (saleId: string) => Promise<void>;
+  onRefundSale: (saleId: string, refundBreakdown: PaymentBreakdown) => Promise<void>;
   onOpenRegisterControl: (registerId: string) => void;
 }
 
@@ -49,6 +51,7 @@ export function AdminDashboard({
   printers,
   cashMovements = [],
   onVoidSale,
+  onRefundSale,
   onOpenRegisterControl,
 }: AdminDashboardProps) {
   const [selectedRegisterFilter, setSelectedRegisterFilter] = useState<string>('ALL');
@@ -58,6 +61,41 @@ export function AdminDashboard({
   const [dateTo, setDateTo] = useState('');
   const [previewSale, setPreviewSale] = useState<SaleRecord | null>(null);
   const [detailSale, setDetailSale] = useState<SaleRecord | null>(null);
+  const [refundTarget, setRefundTarget] = useState<SaleRecord | null>(null);
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundError, setRefundError] = useState('');
+  const [refundAmounts, setRefundAmounts] = useState<PaymentBreakdown>({
+    efectivoUsd: 0, efectivoBs: 0, puntoDebitoBs: 0, biopagoBs: 0,
+    transferenciaBs: 0, pagoMovilBs: 0, zelleUsd: 0, casheaUsd: 0, creditoUsd: 0,
+  });
+  const openRefundDialog = (sale: SaleRecord) => {
+    setRefundTarget(sale);
+    setRefundError('');
+    setRefundAmounts({
+      efectivoUsd: sale.paymentBreakdown.efectivoUsd || 0,
+      efectivoBs: sale.paymentBreakdown.efectivoBs || 0,
+      puntoDebitoBs: sale.paymentBreakdown.puntoDebitoBs || 0,
+      biopagoBs: sale.paymentBreakdown.biopagoBs || 0,
+      transferenciaBs: sale.paymentBreakdown.transferenciaBs || 0,
+      pagoMovilBs: sale.paymentBreakdown.pagoMovilBs || 0,
+      zelleUsd: sale.paymentBreakdown.zelleUsd || 0,
+      casheaUsd: sale.paymentBreakdown.casheaUsd || 0,
+      creditoUsd: 0,
+    });
+  };
+  const submitRefund = async () => {
+    if (!refundTarget) return;
+    setRefundBusy(true);
+    setRefundError('');
+    try {
+      await onRefundSale(refundTarget.id, refundAmounts);
+      setRefundTarget(null);
+    } catch (error) {
+      setRefundError(error instanceof Error ? error.message : 'No se pudo registrar el reembolso.');
+    } finally {
+      setRefundBusy(false);
+    }
+  };
 
   const filteredSales = useMemo(() => {
     const now = Date.now();
@@ -95,11 +133,15 @@ export function AdminDashboard({
         acc.efectivoUsd += p.efectivoUsd || 0;
         acc.efectivoBs += p.efectivoBs || 0;
         acc.puntoBs += p.puntoDebitoBs || 0;
+        acc.biopagoBs += p.biopagoBs || 0;
+        acc.transferenciaBs += p.transferenciaBs || 0;
         acc.pagoMovilBs += p.pagoMovilBs || 0;
-        acc.zelleCreditoUsd += (p.zelleUsd || 0) + (p.creditoUsd || 0);
+        acc.zelleUsd += p.zelleUsd || 0;
+        acc.casheaUsd += p.casheaUsd || 0;
+        acc.creditoUsd += p.creditoUsd || 0;
         return acc;
       },
-      { efectivoUsd: 0, efectivoBs: 0, puntoBs: 0, pagoMovilBs: 0, zelleCreditoUsd: 0 },
+      { efectivoUsd: 0, efectivoBs: 0, puntoBs: 0, biopagoBs: 0, transferenciaBs: 0, pagoMovilBs: 0, zelleUsd: 0, casheaUsd: 0, creditoUsd: 0 },
     );
 
     return {
@@ -162,7 +204,24 @@ export function AdminDashboard({
         'IGTF USD',
         'Total USD',
         'Total Bs',
+        'Recibido USD',
+        'Vuelto USD',
+        'Recibido Bs',
+        'Vuelto Bs',
+        'Método de Pago',
+        'Efectivo USD',
+        'Efectivo Bs',
+        'Tarjeta / Punto Bs',
+        'Biopago Bs',
+        'Transferencia Bs',
+        'Pago Móvil Bs',
+        'Zelle USD',
+        'Cashea USD',
+        'Crédito USD',
         'Estado',
+        'Estado Reembolso',
+        'Fecha Reembolso',
+        'Responsable Reembolso',
       ],
       filteredSales.map((s) => [
         formatDateTime(s.date),
@@ -180,7 +239,24 @@ export function AdminDashboard({
         s.igtf3Usd.toFixed(2),
         s.totalUsd.toFixed(2),
         s.totalVes.toFixed(2),
+        s.amountReceivedUsd.toFixed(2),
+        s.changeUsd.toFixed(2),
+        (s.amountReceivedBs || 0).toFixed(2),
+        (s.changeBs || 0).toFixed(2),
+        s.paymentMethod,
+        (s.paymentBreakdown.efectivoUsd || 0).toFixed(2),
+        (s.paymentBreakdown.efectivoBs || 0).toFixed(2),
+        (s.paymentBreakdown.puntoDebitoBs || 0).toFixed(2),
+        (s.paymentBreakdown.biopagoBs || 0).toFixed(2),
+        (s.paymentBreakdown.transferenciaBs || 0).toFixed(2),
+        (s.paymentBreakdown.pagoMovilBs || 0).toFixed(2),
+        (s.paymentBreakdown.zelleUsd || 0).toFixed(2),
+        (s.paymentBreakdown.casheaUsd || 0).toFixed(2),
+        (s.paymentBreakdown.creditoUsd || 0).toFixed(2),
         s.status,
+        s.refundStatus || 'SIN TRAZABILIDAD',
+        s.refundedAt || '',
+        s.refundedByName || '',
       ]),
     );
   };
@@ -383,16 +459,32 @@ export function AdminDashboard({
               <span className="font-mono-num font-bold text-slate-900">{formatBs(metrics.payTotals.efectivoBs)}</span>
             </div>
             <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
-              <span className="text-slate-600">Punto de Venta (Débito / Crédito Bs.)</span>
+              <span className="text-slate-600">Tarjeta / Punto de pago (Bs.)</span>
               <span className="font-mono-num font-bold text-slate-900">{formatBs(metrics.payTotals.puntoBs)}</span>
             </div>
             <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
-              <span className="text-slate-600">Pago Móvil / Transferencia (Bs.)</span>
+              <span className="text-slate-600">Biopago (Bs.)</span>
+              <span className="font-mono-num font-bold text-slate-900">{formatBs(metrics.payTotals.biopagoBs)}</span>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span className="text-slate-600">Transferencia (Bs.)</span>
+              <span className="font-mono-num font-bold text-slate-900">{formatBs(metrics.payTotals.transferenciaBs)}</span>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span className="text-slate-600">Pago Móvil (Bs.)</span>
               <span className="font-mono-num font-bold text-slate-900">{formatBs(metrics.payTotals.pagoMovilBs)}</span>
             </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span className="text-slate-600">Zelle ($)</span>
+              <span className="font-mono-num font-bold text-slate-900">{formatUsd(metrics.payTotals.zelleUsd)}</span>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span className="text-slate-600">Cashea ($ equivalente)</span>
+              <span className="font-mono-num font-bold text-slate-900">{formatUsd(metrics.payTotals.casheaUsd)}</span>
+            </div>
             <div className="flex items-center justify-between py-1.5">
-              <span className="text-slate-600">Zelle / Crédito Multi-Moneda ($)</span>
-              <span className="font-mono-num font-bold text-slate-900">{formatUsd(metrics.payTotals.zelleCreditoUsd)}</span>
+              <span className="text-slate-600">Crédito del cliente ($)</span>
+              <span className="font-mono-num font-bold text-slate-900">{formatUsd(metrics.payTotals.creditoUsd)}</span>
             </div>
           </div>
         </div>
@@ -507,12 +599,12 @@ export function AdminDashboard({
       {/* Movimientos de Efectivo en Gaveta */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900">Movimientos de Efectivo en Gavetas (Ingresos / Retiros / Caja Chica)</h2>
+          <h2 className="text-sm font-bold text-slate-900">Movimientos de Efectivo en Gavetas (Ingresos / Retiros / Gastos / Reembolsos)</h2>
           <span className="text-xs text-slate-500">{filteredCashMovements.length} movimientos</span>
         </div>
         {filteredCashMovements.length === 0 ? (
           <div className="p-6 text-center text-xs text-slate-500">
-            No hay ingresos ni retiros manuales registrados para las cajas seleccionadas. Puede registrar movimientos desde &quot;Arqueo / Movs&quot; de cada caja.
+            No hay movimientos de efectivo ni reembolsos registrados para las cajas seleccionadas. Puede registrar ingresos y retiros desde &quot;Arqueo / Movs&quot; de cada caja.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -615,7 +707,7 @@ export function AdminDashboard({
                   </td>
                   <td className="py-2.5 px-3">
                     <span className={`font-semibold ${s.status === 'ANULADA' ? 'text-red-600' : s.isFiscal ? 'text-slate-900' : 'text-[#EA580C]'}`}>
-                      {s.status === 'ANULADA' ? 'ANULADA (NC)' : s.isFiscal ? 'Fiscal SENIAT' : 'No Fiscal'}
+                      {s.status === 'ANULADA' ? 'ANULADA' : s.isFiscal ? 'Fiscal SENIAT' : 'No Fiscal'}
                     </span>
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono-num font-bold text-slate-900">
@@ -641,16 +733,32 @@ export function AdminDashboard({
                       <Printer className="w-3 h-3" />
                       <span>Ticket</span>
                     </button>
-                    {s.status === 'COMPLETADA' && (
+                    {s.status === 'COMPLETADA' && (!s.isFiscal || !s.zReportNumber) && (
                       <button
                         type="button"
                         onClick={() => onVoidSale(s.id)}
                         className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium border border-red-200 rounded hover:bg-red-50 text-red-700"
-                        title="Emitir Nota de Crédito y reponer stock"
+                        title="Anulación administrativa y restitución de inventario; el reembolso de dinero debe registrarse por separado"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Anular</span>
                       </button>
+                    )}
+                    {s.status === 'COMPLETADA' && s.isFiscal && s.zReportNumber && (
+                      <span className="text-[10px] text-amber-700" title="Requiere trámite de nota de crédito fiscal fuera de este módulo">
+                        Cerrada en {s.zReportNumber}
+                      </span>
+                    )}
+                    {s.status === 'ANULADA' && s.refundStatus === 'PENDIENTE' && (
+                      <button type="button" onClick={() => openRefundDialog(s)} className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold border border-amber-300 rounded hover:bg-amber-50 text-amber-800">
+                        <Wallet className="w-3 h-3" /><span>Registrar reembolso</span>
+                      </button>
+                    )}
+                    {s.status === 'ANULADA' && s.refundStatus === 'COMPLETADO' && (
+                      <span className="text-[10px] font-semibold text-emerald-700">Reembolso registrado</span>
+                    )}
+                    {s.status === 'ANULADA' && s.refundStatus === 'NO_APLICA' && (
+                      <span className="text-[10px] text-slate-500">Sin devolución monetaria</span>
                     )}
                   </td>
                 </tr>
@@ -701,6 +809,26 @@ export function AdminDashboard({
                 </div>
               </div>
 
+              {detailSale.status === 'ANULADA' && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-900">
+                  <div className="font-bold">Auditoría de anulación</div>
+                  <div className="mt-1 text-[11px]">
+                    Fecha: {detailSale.voidedAt ? formatDateTime(detailSale.voidedAt) : 'No registrada en versión anterior'}
+                  </div>
+                  <div className="text-[11px]">
+                    Responsable: {detailSale.voidedByName || detailSale.voidedBy || 'No registrado en versión anterior'}
+                  </div>
+                  <div className="mt-1 text-[11px] text-red-800">
+                    Estado administrativo del documento. Esta acción no confirma por sí sola la emisión física de una nota de crédito fiscal.
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-red-200 text-[11px]">
+                    Reembolso: <strong>{detailSale.refundStatus === 'COMPLETADO' ? 'Registrado' : detailSale.refundStatus === 'PENDIENTE' ? 'Pendiente de entrega' : detailSale.refundStatus === 'NO_APLICA' ? 'No aplica (crédito revertido / sin cobro)' : 'Sin trazabilidad (documento antiguo)'}</strong>
+                    {detailSale.refundedAt && <> · {formatDateTime(detailSale.refundedAt)}</>}
+                    {detailSale.refundedByName && <> · Responsable: {detailSale.refundedByName}</>}
+                  </div>
+                </div>
+              )}
+
               <div className="border border-slate-200 rounded-lg overflow-hidden">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -737,16 +865,38 @@ export function AdminDashboard({
                     <div className="flex justify-between font-mono-num"><span>Efectivo Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.efectivoBs)}</span></div>
                   )}
                   {detailSale.paymentBreakdown.puntoDebitoBs > 0 && (
-                    <div className="flex justify-between font-mono-num"><span>Punto Débito Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.puntoDebitoBs)}</span></div>
+                    <div className="flex justify-between font-mono-num"><span>Tarjeta / Punto Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.puntoDebitoBs)}</span></div>
+                  )}
+                  {(detailSale.paymentBreakdown.biopagoBs || 0) > 0 && (
+                    <div className="flex justify-between font-mono-num"><span>Biopago Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.biopagoBs || 0)}</span></div>
+                  )}
+                  {(detailSale.paymentBreakdown.transferenciaBs || 0) > 0 && (
+                    <div className="flex justify-between font-mono-num"><span>Transferencia Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.transferenciaBs || 0)}</span></div>
                   )}
                   {detailSale.paymentBreakdown.pagoMovilBs > 0 && (
-                    <div className="flex justify-between font-mono-num"><span>Pago Móvil / Transf. Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.pagoMovilBs)}</span></div>
+                    <div className="flex justify-between font-mono-num"><span>Pago Móvil Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.pagoMovilBs)}</span></div>
                   )}
                   {detailSale.paymentBreakdown.zelleUsd > 0 && (
                     <div className="flex justify-between font-mono-num"><span>Zelle USD:</span><span>{formatUsd(detailSale.paymentBreakdown.zelleUsd)}</span></div>
                   )}
+                  {(detailSale.paymentBreakdown.casheaUsd || 0) > 0 && (
+                    <div className="flex justify-between font-mono-num"><span>Cashea USD equiv.:</span><span>{formatUsd(detailSale.paymentBreakdown.casheaUsd || 0)}</span></div>
+                  )}
                   {detailSale.paymentBreakdown.creditoUsd > 0 && (
                     <div className="flex justify-between font-mono-num"><span>Crédito USD:</span><span>{formatUsd(detailSale.paymentBreakdown.creditoUsd)}</span></div>
+                  )}
+                  {detailSale.refundBreakdown && (
+                    <div className="pt-2 mt-2 border-t border-slate-200">
+                      <div className="font-bold text-slate-800">Reembolso registrado</div>
+                      <div>Efectivo USD: {formatUsd(detailSale.refundBreakdown.efectivoUsd)}</div>
+                      <div>Efectivo Bs.: {formatBs(detailSale.refundBreakdown.efectivoBs)}</div>
+                      <div>Tarjeta/Punto Bs.: {formatBs(detailSale.refundBreakdown.puntoDebitoBs)}</div>
+                      <div>Biopago Bs.: {formatBs(detailSale.refundBreakdown.biopagoBs || 0)}</div>
+                      <div>Transferencia Bs.: {formatBs(detailSale.refundBreakdown.transferenciaBs || 0)}</div>
+                      <div>Pago Móvil Bs.: {formatBs(detailSale.refundBreakdown.pagoMovilBs)}</div>
+                      <div>Zelle USD: {formatUsd(detailSale.refundBreakdown.zelleUsd)}</div>
+                      <div>Cashea USD: {formatUsd(detailSale.refundBreakdown.casheaUsd || 0)}</div>
+                    </div>
                   )}
                 </div>
 
@@ -782,6 +932,48 @@ export function AdminDashboard({
               >
                 Cerrar
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {refundTarget && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-xl overflow-hidden">
+            <div className="px-5 py-3.5 bg-[#26323E] text-white flex items-center justify-between">
+              <div><h3 className="text-sm font-bold">Registrar reembolso · {refundTarget.invoiceNumber}</h3><p className="text-[11px] text-slate-300">Introduzca los importes realmente devueltos al cliente.</p></div>
+              <button type="button" onClick={() => setRefundTarget(null)} className="text-slate-300 hover:text-white"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="p-5 space-y-3 max-h-[75vh] overflow-y-auto text-xs">
+              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-1">
+                <div className="flex justify-between"><span>Total documento</span><strong>{formatUsd(refundTarget.totalUsd)}</strong></div>
+                <div className="flex justify-between"><span>Crédito revertido por separado</span><strong>{formatUsd(refundTarget.paymentBreakdown.creditoUsd || 0)}</strong></div>
+                <div className="flex justify-between border-t border-slate-200 pt-1"><span>Importe efectivamente pagado a reembolsar</span><strong>{formatUsd(refundTarget.totalUsd - (refundTarget.paymentBreakdown.creditoUsd || 0))}</strong></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {([
+                  ['efectivoUsd', 'Efectivo USD', 'USD'], ['efectivoBs', 'Efectivo Bs.', 'VES'],
+                  ['puntoDebitoBs', 'Tarjeta / Punto Bs.', 'VES'], ['biopagoBs', 'Biopago Bs.', 'VES'],
+                  ['transferenciaBs', 'Transferencia Bs.', 'VES'], ['pagoMovilBs', 'Pago Móvil Bs.', 'VES'],
+                  ['zelleUsd', 'Zelle USD', 'USD'], ['casheaUsd', 'Cashea USD', 'USD'],
+                ] as Array<[keyof PaymentBreakdown, string, string]>).map(([field, label, currency]) => (
+                  <label key={field} className="block">
+                    <span className="block font-semibold text-slate-700 mb-1">{label}</span>
+                    <input type="number" min="0" max={refundTarget.paymentBreakdown[field] || 0} step="0.01" value={refundAmounts[field]}
+                      onChange={(event) => setRefundAmounts((previous) => ({ ...previous, [field]: Math.max(0, Number(event.target.value) || 0) }))}
+                      className="w-full px-2.5 py-2 border border-slate-300 rounded-md font-mono-num" />
+                    <span className="text-[10px] text-slate-400">Máximo original: {currency === 'USD' ? formatUsd(refundTarget.paymentBreakdown[field] || 0) : formatBs(refundTarget.paymentBreakdown[field] || 0)}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="rounded-md bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900">
+                Solo confirme cuando haya entregado el efectivo o ejecutado el reverso/transferencia correspondiente. El efectivo USD y Bs. se descontará de la caja abierta si existe; los medios electrónicos quedarán asentados en el historial del reembolso.
+              </div>
+              {refundError && <div className="rounded-md bg-red-50 border border-red-200 p-2 text-red-700">{refundError}</div>}
+              <div className="flex justify-end gap-2 pt-1">
+                <button type="button" onClick={() => setRefundTarget(null)} disabled={refundBusy} className="px-3 py-2 border border-slate-300 rounded-lg text-slate-700 font-semibold">Cancelar</button>
+                <button type="button" onClick={submitRefund} disabled={refundBusy} className="px-4 py-2 bg-[#1E293B] text-white rounded-lg font-semibold disabled:opacity-50">{refundBusy ? 'Registrando…' : 'Confirmar reembolso realizado'}</button>
+              </div>
             </div>
           </div>
         </div>

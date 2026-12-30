@@ -123,7 +123,7 @@ export function RegisterControlModal({
                 tab === 'MOVIMIENTOS' ? 'border-[#EA580C] text-[#EA580C]' : 'border-transparent text-slate-600'
               }`}
             >
-              Ingresos / Retiros de Efectivo ({regMovements.length})
+              Movimientos de Efectivo ({regMovements.length})
             </button>
           </div>
         )}
@@ -324,7 +324,7 @@ export function RegisterControlModal({
 
               <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
                 {regMovements.length === 0 ? (
-                  <div className="p-4 text-center text-slate-500">Sin movimientos de efectivo en esta caja.</div>
+                  <div className="p-4 text-center text-slate-500">Sin movimientos de efectivo o reembolsos en esta caja.</div>
                 ) : (
                   regMovements.map((m) => (
                     <div key={m.id} className="p-3 flex items-center justify-between gap-3">

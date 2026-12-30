@@ -16,12 +16,17 @@ interface ReceiptPrintModalProps {
     noFiscalUsd: number;
     totalUsd: number;
     exchangeRate: number;
+    refundsUsd?: number;
+    refundsBs?: number;
     byMethod: {
       efectivoUsd: number;
       efectivoBs: number;
       puntoDebitoBs: number;
+      biopagoBs: number;
+      transferenciaBs: number;
       pagoMovilBs: number;
       zelleUsd: number;
+      casheaUsd: number;
       creditoUsd: number;
     };
   } | null;
@@ -259,7 +264,22 @@ export function ReceiptPrintModal({
 
                 <div className="text-center text-[10px] text-slate-700 space-y-0.5">
                   <div>Pago: {sale.paymentMethod.replace(/_/g, ' ')}</div>
-                  <div>Recibido: {formatUsd(sale.amountReceivedUsd)} · Vuelto: {formatUsd(sale.changeUsd)}</div>
+                  <div className="space-y-0.5">
+                    {sale.paymentBreakdown.efectivoUsd > 0 && <div>Efectivo USD: {formatUsd(sale.paymentBreakdown.efectivoUsd)}</div>}
+                    {sale.paymentBreakdown.efectivoBs > 0 && <div>Efectivo Bs.: {formatBs(sale.paymentBreakdown.efectivoBs)}</div>}
+                    {sale.paymentBreakdown.puntoDebitoBs > 0 && <div>Tarjeta / Punto: {formatBs(sale.paymentBreakdown.puntoDebitoBs)}</div>}
+                    {(sale.paymentBreakdown.biopagoBs || 0) > 0 && <div>Biopago: {formatBs(sale.paymentBreakdown.biopagoBs || 0)}</div>}
+                    {(sale.paymentBreakdown.transferenciaBs || 0) > 0 && <div>Transferencia: {formatBs(sale.paymentBreakdown.transferenciaBs || 0)}</div>}
+                    {sale.paymentBreakdown.pagoMovilBs > 0 && <div>Pago Móvil: {formatBs(sale.paymentBreakdown.pagoMovilBs)}</div>}
+                    {sale.paymentBreakdown.zelleUsd > 0 && <div>Zelle: {formatUsd(sale.paymentBreakdown.zelleUsd)}</div>}
+                    {(sale.paymentBreakdown.casheaUsd || 0) > 0 && <div>Cashea: {formatUsd(sale.paymentBreakdown.casheaUsd || 0)}</div>}
+                    {sale.paymentBreakdown.creditoUsd > 0 && <div>Crédito cliente: {formatUsd(sale.paymentBreakdown.creditoUsd)}</div>}
+                  </div>
+                  {sale.paymentMethod === 'EFECTIVO_BS'
+                    ? <div>Recibido: {formatBs(sale.amountReceivedBs || sale.totalVes)} · Vuelto: {formatBs(sale.changeBs || 0)}</div>
+                    : sale.paymentMethod === 'EFECTIVO_USD'
+                    ? <div>Recibido: {formatUsd(sale.amountReceivedUsd)} · Vuelto: {formatUsd(sale.changeUsd)}</div>
+                    : <div>Total aplicado: {formatUsd(sale.totalUsd)} · {formatBs(sale.totalVes)}</div>}
                   <div className="pt-1 font-bold">
                     {sale.isFiscal
                       ? `MÁQUINA FISCAL: ${sale.fiscalPrinterSerial || printer?.serialNumber || 'Z1B8014923'}`
@@ -273,22 +293,24 @@ export function ReceiptPrintModal({
             {zReport && (
               <div className="space-y-1.5">
                 <div className="text-center font-bold text-xs border-b border-dashed border-slate-400 pb-2">
-                  REPORTE Z — CIERRE FISCAL DIARIO
+                  RESUMEN Z INTERNO — NO ES CIERRE DE IMPRESORA FISCAL
                 </div>
                 <div className="flex justify-between"><span>N° Reporte Z:</span><span className="font-bold">{zReport.zNumber}</span></div>
                 <div className="flex justify-between"><span>Fecha Emisión:</span><span>{formatDateTime(zReport.issuedAt)}</span></div>
                 <div className="flex justify-between"><span>Caja:</span><span>{zReport.registerCode}</span></div>
-                <div className="flex justify-between"><span>Serial Máquina:</span><span>{zReport.printerSerial}</span></div>
+                <div className="flex justify-between"><span>Serial configurado:</span><span>{zReport.printerSerial}</span></div>
                 <div className="border-t border-dashed border-slate-400 pt-1.5 mt-1.5 flex justify-between">
                   <span>Factura Inicial:</span><span>{zReport.firstInvoice}</span>
                 </div>
                 <div className="flex justify-between"><span>Factura Final:</span><span>{zReport.lastInvoice}</span></div>
                 <div className="flex justify-between"><span>Cant. Facturas:</span><span>{zReport.invoicesCount}</span></div>
-                <div className="flex justify-between"><span>Notas Crédito:</span><span>{zReport.creditNotesCount}</span></div>
+                <div className="flex justify-between"><span>Documentos anulados:</span><span>{zReport.creditNotesCount}</span></div>
                 <div className="border-t border-dashed border-slate-400 pt-1.5 mt-1.5 space-y-1">
                   <div className="flex justify-between"><span>Ventas Exentas:</span><span>{formatBs(zReport.exemptSalesBs)}</span></div>
                   <div className="flex justify-between"><span>Base Imp. 16%:</span><span>{formatBs(zReport.taxableBase16Bs)}</span></div>
                   <div className="flex justify-between"><span>IVA Débito 16%:</span><span>{formatBs(zReport.iva16Bs)}</span></div>
+                  <div className="flex justify-between"><span>Base Imp. 8%:</span><span>{formatBs(zReport.taxableBase8Bs || 0)}</span></div>
+                  <div className="flex justify-between"><span>IVA Débito 8%:</span><span>{formatBs(zReport.iva8Bs || 0)}</span></div>
                   <div className="flex justify-between"><span>IGTF Percibido 3%:</span><span>{formatBs(zReport.igtf3Bs)}</span></div>
                   <div className="flex justify-between font-bold text-xs border-t border-slate-300 pt-1">
                     <span>TOTAL Z (BS):</span><span>{formatBs(zReport.totalSalesBs)}</span>
@@ -313,9 +335,16 @@ export function ReceiptPrintModal({
                   <div className="flex justify-between"><span>Ventas Fiscales:</span><span>{formatUsd(xReportData.fiscalUsd)}</span></div>
                   <div className="flex justify-between"><span>Ventas No Fiscales:</span><span>{formatUsd(xReportData.noFiscalUsd)}</span></div>
                   <div className="flex justify-between"><span>Efectivo USD:</span><span>{formatUsd(xReportData.byMethod.efectivoUsd)}</span></div>
-                  <div className="flex justify-between"><span>Punto Débito Bs:</span><span>{formatBs(xReportData.byMethod.puntoDebitoBs)}</span></div>
-                  <div className="flex justify-between"><span>Pago Móvil Bs:</span><span>{formatBs(xReportData.byMethod.pagoMovilBs)}</span></div>
                   <div className="flex justify-between"><span>Efectivo Bs:</span><span>{formatBs(xReportData.byMethod.efectivoBs)}</span></div>
+                  <div className="flex justify-between"><span>Tarjeta / Punto Bs:</span><span>{formatBs(xReportData.byMethod.puntoDebitoBs)}</span></div>
+                  <div className="flex justify-between"><span>Biopago Bs:</span><span>{formatBs(xReportData.byMethod.biopagoBs || 0)}</span></div>
+                  <div className="flex justify-between"><span>Transferencia Bs:</span><span>{formatBs(xReportData.byMethod.transferenciaBs || 0)}</span></div>
+                  <div className="flex justify-between"><span>Pago Móvil Bs:</span><span>{formatBs(xReportData.byMethod.pagoMovilBs)}</span></div>
+                  <div className="flex justify-between"><span>Zelle USD:</span><span>{formatUsd(xReportData.byMethod.zelleUsd)}</span></div>
+                  <div className="flex justify-between"><span>Cashea USD equiv.:</span><span>{formatUsd(xReportData.byMethod.casheaUsd || 0)}</span></div>
+                  <div className="flex justify-between"><span>Crédito cliente USD:</span><span>{formatUsd(xReportData.byMethod.creditoUsd)}</span></div>
+                  <div className="flex justify-between text-red-700"><span>Devoluciones efectivo USD:</span><span>-{formatUsd(xReportData.refundsUsd || 0)}</span></div>
+                  <div className="flex justify-between text-red-700"><span>Devoluciones efectivo Bs.:</span><span>-{formatBs(xReportData.refundsBs || 0)}</span></div>
                   <div className="flex justify-between font-bold text-xs border-t border-slate-300 pt-1">
                     <span>TOTAL TURNO USD:</span><span>{formatUsd(xReportData.totalUsd)}</span>
                   </div>
