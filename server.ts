@@ -65,8 +65,7 @@ function getRequestUser(req: express.Request): UserAccount | undefined {
 }
 
 function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
-  const user = getRequestUser(req);
-  if (!user) {
+  if (!getRequestUser(req)) {
     res.status(401).json({ error: 'Sesión no válida o vencida. Inicie sesión nuevamente.' });
     return;
   }
@@ -3979,17 +3978,8 @@ startServer();
       res.status(400).json({ error: 'Debe establecer un PIN para el usuario.' });
       return;
     }
-    if (existing) {
-      db.users[idx] = { ...existing, ...u, pin: securePin };
-    } else {
-      db.users.push({
-        ...u,
-        pin: securePin,
-        id: u.id || `usr-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        active: true,
-      });
-    }
+    if (existing) db.users[idx] = { ...existing, ...u, pin: securePin };
+    else db.users.push({ ...u, pin: securePin, id: u.id || `usr-${Date.now()}`, createdAt: new Date().toISOString(), active: true });
     saveDatabase(db);
     const users = db.users.map(({ pin: _pin, ...safeUser }) => safeUser);
     res.json({ users });
