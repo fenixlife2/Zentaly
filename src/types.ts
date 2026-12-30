@@ -196,6 +196,11 @@ export interface SaleRecord {
   voidedAt?: string;
   voidedBy?: string;
   voidedByName?: string;
+  refundStatus?: 'PENDIENTE' | 'COMPLETADO';
+  refundBreakdown?: PaymentBreakdown;
+  refundedAt?: string;
+  refundedBy?: string;
+  refundedByName?: string;
   notes?: string;
 }
 
@@ -410,8 +415,9 @@ export interface CashMovement {
   registerId: string;
   registerCode: string;
   sessionId?: string;
+  saleId?: string;
   date: string;
-  type: 'INGRESO_EFECTIVO' | 'RETIRO_BOVEDA' | 'GASTO_CAJA_CHICA';
+  type: 'INGRESO_EFECTIVO' | 'RETIRO_BOVEDA' | 'GASTO_CAJA_CHICA' | 'DEVOLUCION_CLIENTE';
   currency: 'USD' | 'VES';
   amount: number;
   reason: string;
