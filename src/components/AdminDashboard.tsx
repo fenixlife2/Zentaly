@@ -71,7 +71,17 @@ export function AdminDashboard({
   const openRefundDialog = (sale: SaleRecord) => {
     setRefundTarget(sale);
     setRefundError('');
-    setRefundAmounts({ ...sale.paymentBreakdown, creditoUsd: 0 });
+    setRefundAmounts({
+      efectivoUsd: sale.paymentBreakdown.efectivoUsd || 0,
+      efectivoBs: sale.paymentBreakdown.efectivoBs || 0,
+      puntoDebitoBs: sale.paymentBreakdown.puntoDebitoBs || 0,
+      biopagoBs: sale.paymentBreakdown.biopagoBs || 0,
+      transferenciaBs: sale.paymentBreakdown.transferenciaBs || 0,
+      pagoMovilBs: sale.paymentBreakdown.pagoMovilBs || 0,
+      zelleUsd: sale.paymentBreakdown.zelleUsd || 0,
+      casheaUsd: sale.paymentBreakdown.casheaUsd || 0,
+      creditoUsd: 0,
+    });
   };
   const submitRefund = async () => {
     if (!refundTarget) return;
