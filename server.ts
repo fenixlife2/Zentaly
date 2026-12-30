@@ -131,6 +131,19 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   if (saleAmounts.some((amount) => !Number.isFinite(amount) || amount < 0) || saleInput.exchangeRateUsed <= 0) {
     throw Object.assign(new Error('Los montos, la tasa y los totales de la venta deben ser válidos.'), { statusCode: 400 });
   }
+  if (!isQuote && saleInput.isFiscal !== (saleInput.documentKind === 'FACTURA_FISCAL')) {
+    throw Object.assign(new Error('El tipo de documento no coincide con la modalidad fiscal de la venta.'), { statusCode: 400 });
+  }
+  if (!saleInput.offlineCreated) {
+    const currentRate = db.rates.activeRateSource === 'BCV_EUR'
+      ? db.rates.bcvEur
+      : db.rates.activeRateSource === 'REFERENCIAL'
+      ? db.rates.referentialUsd
+      : db.rates.bcvUsd;
+    if (roundOfficial(saleInput.exchangeRateUsed, 2) !== roundOfficial(currentRate, 2)) {
+      throw Object.assign(new Error('La tasa de cambio cambió. Actualice la pantalla antes de registrar la venta.'), { statusCode: 409 });
+    }
+  }
   if (!isQuote && saleInput.status === 'COMPLETADA') {
     const paidUsdEquivalent = roundOfficial(
       payment.efectivoUsd + payment.zelleUsd + payment.creditoUsd +
