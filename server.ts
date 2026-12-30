@@ -1225,10 +1225,16 @@ async function startServer() {
       referentialUsd: number;
       activeRateSource: 'BCV_USD' | 'BCV_EUR' | 'REFERENCIAL';
     };
+    if ([bcvUsd, bcvEur, referentialUsd].some((rate) =>
+      typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0 || rate > 1000000000
+    ) || !['BCV_USD', 'BCV_EUR', 'REFERENCIAL'].includes(activeRateSource)) {
+      res.status(400).json({ error: 'Las tasas deben ser números positivos válidos y la fuente seleccionada debe ser reconocida.' });
+      return;
+    }
     const nowIso = new Date().toISOString();
-    const roundedUsd = roundOfficial(Number(bcvUsd), 2);
-    const roundedEur = roundOfficial(Number(bcvEur), 2);
-    const roundedRef = roundOfficial(Number(referentialUsd), 2);
+    const roundedUsd = roundOfficial(bcvUsd, 2);
+    const roundedEur = roundOfficial(bcvEur, 2);
+    const roundedRef = roundOfficial(referentialUsd, 2);
     db.rates.bcvUsd = roundedUsd;
     db.rates.bcvEur = roundedEur;
     db.rates.referentialUsd = roundedRef;
@@ -1345,6 +1351,21 @@ async function startServer() {
       rubros?: AppBootstrapData['rubros'];
       settings?: Partial<AppBootstrapData['settings']>;
     };
+    if (settings) {
+      const percentageFields = ['ivaGeneralPercent', 'ivaReducedPercent', 'igtfPercent'] as const;
+      for (const field of percentageFields) {
+        const value = settings[field];
+        if (value !== undefined &&
+            (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100)) {
+          res.status(400).json({ error: 'Los porcentajes de IVA e IGTF deben estar entre 0 y 100.' });
+          return;
+        }
+      }
+    }
+    if (rubros !== undefined && !Array.isArray(rubros)) {
+      res.status(400).json({ error: 'La configuración de rubros debe ser una lista válida.' });
+      return;
+    }
     if (activeRubroId) db.settings.activeRubroId = activeRubroId;
     if (rubros) db.rubros = rubros;
     if (settings) db.settings = { ...db.settings, ...settings };
