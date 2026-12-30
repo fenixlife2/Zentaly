@@ -20,8 +20,11 @@ interface ReceiptPrintModalProps {
       efectivoUsd: number;
       efectivoBs: number;
       puntoDebitoBs: number;
+      biopagoBs: number;
+      transferenciaBs: number;
       pagoMovilBs: number;
       zelleUsd: number;
+      casheaUsd: number;
       creditoUsd: number;
     };
   } | null;
@@ -315,9 +318,14 @@ export function ReceiptPrintModal({
                   <div className="flex justify-between"><span>Ventas Fiscales:</span><span>{formatUsd(xReportData.fiscalUsd)}</span></div>
                   <div className="flex justify-between"><span>Ventas No Fiscales:</span><span>{formatUsd(xReportData.noFiscalUsd)}</span></div>
                   <div className="flex justify-between"><span>Efectivo USD:</span><span>{formatUsd(xReportData.byMethod.efectivoUsd)}</span></div>
-                  <div className="flex justify-between"><span>Punto Débito Bs:</span><span>{formatBs(xReportData.byMethod.puntoDebitoBs)}</span></div>
-                  <div className="flex justify-between"><span>Pago Móvil Bs:</span><span>{formatBs(xReportData.byMethod.pagoMovilBs)}</span></div>
                   <div className="flex justify-between"><span>Efectivo Bs:</span><span>{formatBs(xReportData.byMethod.efectivoBs)}</span></div>
+                  <div className="flex justify-between"><span>Tarjeta / Punto Bs:</span><span>{formatBs(xReportData.byMethod.puntoDebitoBs)}</span></div>
+                  <div className="flex justify-between"><span>Biopago Bs:</span><span>{formatBs(xReportData.byMethod.biopagoBs || 0)}</span></div>
+                  <div className="flex justify-between"><span>Transferencia Bs:</span><span>{formatBs(xReportData.byMethod.transferenciaBs || 0)}</span></div>
+                  <div className="flex justify-between"><span>Pago Móvil Bs:</span><span>{formatBs(xReportData.byMethod.pagoMovilBs)}</span></div>
+                  <div className="flex justify-between"><span>Zelle USD:</span><span>{formatUsd(xReportData.byMethod.zelleUsd)}</span></div>
+                  <div className="flex justify-between"><span>Cashea USD equiv.:</span><span>{formatUsd(xReportData.byMethod.casheaUsd || 0)}</span></div>
+                  <div className="flex justify-between"><span>Crédito cliente USD:</span><span>{formatUsd(xReportData.byMethod.creditoUsd)}</span></div>
                   <div className="flex justify-between font-bold text-xs border-t border-slate-300 pt-1">
                     <span>TOTAL TURNO USD:</span><span>{formatUsd(xReportData.totalUsd)}</span>
                   </div>
