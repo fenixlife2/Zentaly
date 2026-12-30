@@ -10,6 +10,7 @@ interface RegisterControlModalProps {
   exchangeRate: number;
   onOpenRegister: (openingUsd: number, openingBs: number) => Promise<void>;
   onCloseRegister: (countedUsd: number, countedBs: number, notes: string) => Promise<void>;
+  onPrintXReport?: () => void;
   onAddCashMovement?: (payload: {
     type: 'INGRESO_EFECTIVO' | 'RETIRO_BOVEDA' | 'GASTO_CAJA_CHICA';
     currency: 'USD' | 'VES';
@@ -27,6 +28,7 @@ export function RegisterControlModal({
   onOpenRegister,
   onCloseRegister,
   onAddCashMovement,
+  onPrintXReport,
   onClose,
 }: RegisterControlModalProps) {
   const isOpen = register.status === 'ABIERTA';
@@ -340,7 +342,7 @@ export function RegisterControlModal({
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setShowXReport(true)}
+                  onClick={() => onPrintXReport ? onPrintXReport() : setShowXReport(true)}
                   className="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center gap-1.5"
                 >
                   <Calculator className="w-3.5 h-3.5" />
