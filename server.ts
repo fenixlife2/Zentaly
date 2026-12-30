@@ -910,13 +910,28 @@ async function startServer() {
     );
 
     const zNum = `Z-${String(db.settings.nextZSeq++).padStart(4, '0')}`;
-    const rate = db.rates.bcvUsd;
-    const exemptUsd = fiscalSales.reduce((acc, s) => acc + (s.status === 'COMPLETADA' ? s.exemptBaseUsd : 0), 0);
-    const base16Usd = fiscalSales.reduce((acc, s) => acc + (s.status === 'COMPLETADA' ? s.taxableBase16Usd : 0), 0);
-    const iva16Usd = fiscalSales.reduce((acc, s) => acc + (s.status === 'COMPLETADA' ? s.iva16Usd : 0), 0);
-    const igtf3Usd = fiscalSales.reduce((acc, s) => acc + (s.status === 'COMPLETADA' ? s.igtf3Usd : 0), 0);
-    const totalUsd = fiscalSales.reduce((acc, s) => acc + (s.status === 'COMPLETADA' ? s.totalUsd : 0), 0);
-    const creditNotesCount = fiscalSales.filter((s) => s.status === 'ANULADA').length;
+    const rate = db.rates.activeRateSource === 'BCV_EUR'
+      ? db.rates.bcvEur
+      : db.rates.activeRateSource === 'REFERENCIAL'
+      ? db.rates.referentialUsd
+      : db.rates.bcvUsd;
+    // Convert each issued invoice with the exchange rate actually recorded on that invoice.
+    const completedFiscalSales = fiscalSales.filter((sale) => sale.status === 'COMPLETADA');
+    const exemptSalesBs = completedFiscalSales.reduce((acc, sale) =>
+      acc + sale.exemptBaseUsd * sale.exchangeRateUsed, 0);
+    const base16SalesBs = completedFiscalSales.reduce((acc, sale) =>
+      acc + sale.taxableBase16Usd * sale.exchangeRateUsed, 0);
+    const iva16SalesBs = completedFiscalSales.reduce((acc, sale) =>
+      acc + sale.iva16Usd * sale.exchangeRateUsed, 0);
+    const igtfSalesBs = completedFiscalSales.reduce((acc, sale) =>
+      acc + sale.igtf3Usd * sale.exchangeRateUsed, 0);
+    const totalSalesBs = completedFiscalSales.reduce((acc, sale) => acc + sale.totalVes, 0);
+    const exemptUsd = completedFiscalSales.reduce((acc, sale) => acc + sale.exemptBaseUsd, 0);
+    const base16Usd = completedFiscalSales.reduce((acc, sale) => acc + sale.taxableBase16Usd, 0);
+    const iva16Usd = completedFiscalSales.reduce((acc, sale) => acc + sale.iva16Usd, 0);
+    const igtf3Usd = completedFiscalSales.reduce((acc, sale) => acc + sale.igtf3Usd, 0);
+    const totalUsd = completedFiscalSales.reduce((acc, sale) => acc + sale.totalUsd, 0);
+    const creditNotesCount = fiscalSales.filter((sale) => sale.status === 'ANULADA').length;
 
     for (const s of fiscalSales) {
       s.zReportNumber = zNum;
@@ -936,11 +951,11 @@ async function startServer() {
       lastInvoice: sortedInvoices[sortedInvoices.length - 1]?.invoiceNumber || 'SIN MOVIMIENTO',
       invoicesCount: fiscalSales.length,
       creditNotesCount,
-      exemptSalesBs: roundOfficial(exemptUsd * rate, 2),
-      taxableBase16Bs: roundOfficial(base16Usd * rate, 2),
-      iva16Bs: roundOfficial(iva16Usd * rate, 2),
-      igtf3Bs: roundOfficial(igtf3Usd * rate, 2),
-      totalSalesBs: roundOfficial(totalUsd * rate, 2),
+      exemptSalesBs: roundOfficial(exemptSalesBs, 2),
+      taxableBase16Bs: roundOfficial(base16SalesBs, 2),
+      iva16Bs: roundOfficial(iva16SalesBs, 2),
+      igtf3Bs: roundOfficial(igtfSalesBs, 2),
+      totalSalesBs: roundOfficial(totalSalesBs, 2),
       totalSalesUsd: roundOfficial(totalUsd, 2),
       exchangeRateUsed: rate,
     };
