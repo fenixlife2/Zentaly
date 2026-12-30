@@ -196,7 +196,7 @@ export interface SaleRecord {
   voidedAt?: string;
   voidedBy?: string;
   voidedByName?: string;
-  refundStatus?: 'PENDIENTE' | 'COMPLETADO';
+  refundStatus?: 'PENDIENTE' | 'COMPLETADO' | 'NO_APLICA';
   refundBreakdown?: PaymentBreakdown;
   refundedAt?: string;
   refundedBy?: string;
