@@ -302,6 +302,8 @@ export interface ZReport {
   exemptSalesBs: number;
   taxableBase16Bs: number;
   iva16Bs: number;
+  taxableBase8Bs?: number;
+  iva8Bs?: number;
   igtf3Bs: number;
   totalSalesBs: number;
   totalSalesUsd: number;
