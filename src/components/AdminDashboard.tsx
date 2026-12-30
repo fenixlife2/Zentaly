@@ -95,11 +95,15 @@ export function AdminDashboard({
         acc.efectivoUsd += p.efectivoUsd || 0;
         acc.efectivoBs += p.efectivoBs || 0;
         acc.puntoBs += p.puntoDebitoBs || 0;
+        acc.biopagoBs += p.biopagoBs || 0;
+        acc.transferenciaBs += p.transferenciaBs || 0;
         acc.pagoMovilBs += p.pagoMovilBs || 0;
-        acc.zelleCreditoUsd += (p.zelleUsd || 0) + (p.creditoUsd || 0);
+        acc.zelleUsd += p.zelleUsd || 0;
+        acc.casheaUsd += p.casheaUsd || 0;
+        acc.creditoUsd += p.creditoUsd || 0;
         return acc;
       },
-      { efectivoUsd: 0, efectivoBs: 0, puntoBs: 0, pagoMovilBs: 0, zelleCreditoUsd: 0 },
+      { efectivoUsd: 0, efectivoBs: 0, puntoBs: 0, biopagoBs: 0, transferenciaBs: 0, pagoMovilBs: 0, zelleUsd: 0, casheaUsd: 0, creditoUsd: 0 },
     );
 
     return {
@@ -383,16 +387,32 @@ export function AdminDashboard({
               <span className="font-mono-num font-bold text-slate-900">{formatBs(metrics.payTotals.efectivoBs)}</span>
             </div>
             <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
-              <span className="text-slate-600">Punto de Venta (Débito / Crédito Bs.)</span>
+              <span className="text-slate-600">Tarjeta / Punto de pago (Bs.)</span>
               <span className="font-mono-num font-bold text-slate-900">{formatBs(metrics.payTotals.puntoBs)}</span>
             </div>
             <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
-              <span className="text-slate-600">Pago Móvil / Transferencia (Bs.)</span>
+              <span className="text-slate-600">Biopago (Bs.)</span>
+              <span className="font-mono-num font-bold text-slate-900">{formatBs(metrics.payTotals.biopagoBs)}</span>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span className="text-slate-600">Transferencia (Bs.)</span>
+              <span className="font-mono-num font-bold text-slate-900">{formatBs(metrics.payTotals.transferenciaBs)}</span>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span className="text-slate-600">Pago Móvil (Bs.)</span>
               <span className="font-mono-num font-bold text-slate-900">{formatBs(metrics.payTotals.pagoMovilBs)}</span>
             </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span className="text-slate-600">Zelle ($)</span>
+              <span className="font-mono-num font-bold text-slate-900">{formatUsd(metrics.payTotals.zelleUsd)}</span>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+              <span className="text-slate-600">Cashea ($ equivalente)</span>
+              <span className="font-mono-num font-bold text-slate-900">{formatUsd(metrics.payTotals.casheaUsd)}</span>
+            </div>
             <div className="flex items-center justify-between py-1.5">
-              <span className="text-slate-600">Zelle / Crédito Multi-Moneda ($)</span>
-              <span className="font-mono-num font-bold text-slate-900">{formatUsd(metrics.payTotals.zelleCreditoUsd)}</span>
+              <span className="text-slate-600">Crédito del cliente ($)</span>
+              <span className="font-mono-num font-bold text-slate-900">{formatUsd(metrics.payTotals.creditoUsd)}</span>
             </div>
           </div>
         </div>
