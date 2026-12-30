@@ -926,10 +926,6 @@ async function startServer() {
     const igtfSalesBs = completedFiscalSales.reduce((acc, sale) =>
       acc + sale.igtf3Usd * sale.exchangeRateUsed, 0);
     const totalSalesBs = completedFiscalSales.reduce((acc, sale) => acc + sale.totalVes, 0);
-    const exemptUsd = completedFiscalSales.reduce((acc, sale) => acc + sale.exemptBaseUsd, 0);
-    const base16Usd = completedFiscalSales.reduce((acc, sale) => acc + sale.taxableBase16Usd, 0);
-    const iva16Usd = completedFiscalSales.reduce((acc, sale) => acc + sale.iva16Usd, 0);
-    const igtf3Usd = completedFiscalSales.reduce((acc, sale) => acc + sale.igtf3Usd, 0);
     const totalUsd = completedFiscalSales.reduce((acc, sale) => acc + sale.totalUsd, 0);
     const creditNotesCount = fiscalSales.filter((sale) => sale.status === 'ANULADA').length;
 
