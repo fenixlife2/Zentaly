@@ -635,7 +635,7 @@ export function AdminDashboard({
                   </td>
                   <td className="py-2.5 px-3">
                     <span className={`font-semibold ${s.status === 'ANULADA' ? 'text-red-600' : s.isFiscal ? 'text-slate-900' : 'text-[#EA580C]'}`}>
-                      {s.status === 'ANULADA' ? 'ANULADA (NC)' : s.isFiscal ? 'Fiscal SENIAT' : 'No Fiscal'}
+                      {s.status === 'ANULADA' ? 'ANULADA' : s.isFiscal ? 'Fiscal SENIAT' : 'No Fiscal'}
                     </span>
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono-num font-bold text-slate-900">
@@ -666,7 +666,7 @@ export function AdminDashboard({
                         type="button"
                         onClick={() => onVoidSale(s.id)}
                         className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium border border-red-200 rounded hover:bg-red-50 text-red-700"
-                        title="Anular documento y registrar devolución de inventario"
+                        title="Anulación administrativa y restitución de inventario; el reembolso de dinero debe registrarse por separado"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Anular</span>
