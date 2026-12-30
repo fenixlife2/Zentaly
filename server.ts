@@ -514,6 +514,10 @@ async function startServer() {
       res.status(400).json({ error: 'El documento ya se encuentra anulado.' });
       return;
     }
+    if (sale.isFiscal && sale.zReportNumber) {
+      res.status(409).json({ error: 'La factura fiscal ya fue incluida en un reporte Z. No puede anularse desde este módulo; debe tramitarse la nota de crédito fiscal por el procedimiento correspondiente.' });
+      return;
+    }
     const isQuote = sale.documentKind === 'COTIZACION';
     // Only completed sales deducted stock. Suspended documents and quotations must never restore it.
     const productsToRestore = isQuote || sale.status !== 'COMPLETADA' ? [] : sale.items.map((item) => {
