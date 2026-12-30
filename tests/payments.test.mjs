@@ -113,3 +113,13 @@ test('una sesión sin conteo previo reconcilia efectivo sin inventar una diferen
   assert.equal(result.expected, 13);
   assert.equal(result.difference, undefined);
 });
+
+
+test('abonos y devoluciones en efectivo aplican deltas de caja con redondeo monetario', async () => {
+  const { applyCashMovement } = await import('../src/utils/cashReconciliation.ts');
+  const afterCustomerPayment = applyCashMovement(15.10, 4.90, 'IN');
+  assert.equal(afterCustomerPayment, 20);
+  const afterCashRefund = applyCashMovement(afterCustomerPayment, 6.35, 'OUT');
+  assert.equal(afterCashRefund, 13.65);
+  assert.throws(() => applyCashMovement(0, 0.01, 'OUT'), /supera el efectivo disponible/i);
+});

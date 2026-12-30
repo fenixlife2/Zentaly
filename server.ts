@@ -794,8 +794,8 @@ async function startServer() {
     if (!db.cashMovements) db.cashMovements = [];
     db.cashMovements.unshift(...movements);
     if (activeSession) {
-      activeSession.expectedUsd = roundOfficial(activeSession.expectedUsd - refund.efectivoUsd, 2);
-      activeSession.expectedBs = roundOfficial(activeSession.expectedBs - refund.efectivoBs, 2);
+      activeSession.expectedUsd = applyCashMovement(activeSession.expectedUsd, refund.efectivoUsd, 'OUT');
+      activeSession.expectedBs = applyCashMovement(activeSession.expectedBs, refund.efectivoBs, 'OUT');
     }
     sale.refundBreakdown = refund;
     sale.refundStatus = 'COMPLETADO';
@@ -922,7 +922,7 @@ async function startServer() {
     // A cashier's customer payment is cash received: reflect it in the same open session
     // and its cash-movement audit trail, not only in the customer's outstanding balance.
     if (cashierRegister && cashierSession) {
-      cashierSession.expectedUsd = roundOfficial(cashierSession.expectedUsd + amountUsd, 2);
+      cashierSession.expectedUsd = applyCashMovement(cashierSession.expectedUsd, amountUsd, 'IN');
       if (!db.cashMovements) db.cashMovements = [];
       db.cashMovements.unshift({
         id: `cm-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
