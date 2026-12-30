@@ -446,7 +446,15 @@ async function startServer() {
       for (const sale of sales) {
         if (!sale || typeof sale.id !== 'string' || !sale.id.startsWith('off-')) throw Object.assign(new Error('Identificador de venta offline inválido.'), { statusCode: 400 });
         const existing = db.sales.find((item) => item.id === sale.id);
-        if (existing) { synced.push(existing); continue; }
+        if (existing) {
+          // Idempotent retries may only reveal a document to its original cashier.
+          if (user.role === 'cashier' &&
+              (existing.cashierId !== user.id || existing.registerId !== user.assignedRegisterId)) {
+            throw Object.assign(new Error('No tiene permiso para consultar esta venta sincronizada.'), { statusCode: 403 });
+          }
+          synced.push(existing);
+          continue;
+        }
         synced.push(applySaleToDb({ ...sale, offlineCreated: true }, user));
       }
       saveDatabase(db);
