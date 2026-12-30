@@ -345,6 +345,7 @@ export interface ExchangeRatesState {
     bcvEur: number;
     referentialUsd: number;
     source: string;
+    activeRateSource?: 'BCV_USD' | 'BCV_EUR' | 'REFERENCIAL';
   }[];
 }
 
