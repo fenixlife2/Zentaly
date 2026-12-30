@@ -95,6 +95,8 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   if (!['FACTURA_FISCAL', 'NOTA_ENTREGA_NO_FISCAL', 'NOTA_CREDITO', 'COTIZACION'].includes(saleInput.documentKind)) throw Object.assign(new Error('Tipo de documento inválido.'), { statusCode: 400 });
   const register = db.registers.find((r) => r.id === saleInput.registerId);
   if (!register) throw Object.assign(new Error('Caja no encontrada.'), { statusCode: 400 });
+  const client = db.clients.find((candidate) => candidate.id === saleInput.clientId);
+  if (!client) throw Object.assign(new Error('Debe seleccionar un cliente válido para registrar el documento.'), { statusCode: 400 });
   if (actor.role === 'cashier' && (!actor.assignedRegisterId || actor.assignedRegisterId !== register.id)) throw Object.assign(new Error('No puede registrar ventas fuera de su caja asignada.'), { statusCode: 403 });
   const activeSession = register.currentSessionId
     ? db.sessions.find((session) => session.id === register.currentSessionId && session.registerId === register.id && session.status === 'ABIERTA')
@@ -187,6 +189,8 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
       : [{ code: product.baseUnit, label: product.baseUnit, factor: 1, priceUsd: product.priceUsd }];
     const unit = unitOptions.find((option) => option.code === item.unitCode);
     if (!unit || item.unitLabel !== unit.label ||
+        item.sku !== product.sku || item.name !== product.name ||
+        (item.packLabel || '') !== (product.packUnitLabel || '') ||
         !Number.isFinite(unit.factor) || unit.factor <= 0 ||
         !Number.isFinite(unit.priceUsd) || unit.priceUsd < 0 ||
         item.factor !== unit.factor ||
@@ -271,8 +275,14 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
 
   const savedSale: SaleRecord = {
     ...saleInput,
+    date: saleInput.offlineCreated ? saleInput.date : nowIso,
+    registerId: register.id,
+    registerName: register.code,
     cashierId: actor.id,
     cashierName: actor.name,
+    clientId: client.id,
+    clientRif: client.rifOrCedula,
+    clientName: client.name,
     id: saleInput.id || `sale-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     invoiceNumber,
     controlNumber,
