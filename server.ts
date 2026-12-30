@@ -95,6 +95,43 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   const isFiscal = saleInput.isFiscal && saleInput.documentKind === 'FACTURA_FISCAL';
   const isQuote = saleInput.documentKind === 'COTIZACION';
 
+  if (!saleInput || !Array.isArray(saleInput.items) || saleInput.items.length === 0) {
+    throw Object.assign(new Error('La venta debe contener al menos un producto.'), { statusCode: 400 });
+  }
+  if (!['FACTURA_FISCAL', 'NOTA_ENTREGA_NO_FISCAL', 'NOTA_CREDITO', 'COTIZACION'].includes(saleInput.documentKind)) {
+    throw Object.assign(new Error('Tipo de documento inválido.'), { statusCode: 400 });
+  }
+  const register = db.registers.find((r) => r.id === saleInput.registerId);
+  if (!register) throw Object.assign(new Error('Caja no encontrada.'), { statusCode: 400 });
+  if (actor.role === 'cashier' && actor.assignedRegisterId && actor.assignedRegisterId !== register.id) {
+    throw Object.assign(new Error('No puede registrar ventas en otra caja.'), { statusCode: 403 });
+  }
+  const requiredByProduct = new Map<string, number>();
+  for (const item of saleInput.items) {
+    if (!item.productId || !Number.isFinite(item.baseQuantity) || item.baseQuantity <= 0) {
+      throw Object.assign(new Error('Producto o cantidad inválida en la venta.'), { statusCode: 400 });
+    }
+    const product = db.products.find((p) => p.id === item.productId && p.active);
+    if (!product) throw Object.assign(new Error('Uno de los productos no existe o está inactivo.'), { statusCode: 400 });
+    requiredByProduct.set(item.productId, (requiredByProduct.get(item.productId) || 0) + item.baseQuantity);
+  }
+  if (!isQuote && saleInput.status === 'COMPLETADA') {
+    for (const [productId, required] of requiredByProduct) {
+      const product = db.products.find((p) => p.id === productId)!;
+      const available = isFiscal ? product.stockFiscal : product.stockNoFiscal;
+      if (!Number.isFinite(available) || available < required) {
+        throw Object.assign(new Error(`Inventario insuficiente para ${product.name}. Disponible: ${available}.`), { statusCode: 409 });
+      }
+    }
+  }
+  const payment = saleInput.paymentBreakdown;
+  if (!payment || Object.values(payment).some((amount) => !Number.isFinite(amount) || amount < 0)) {
+    throw Object.assign(new Error('Desglose de pago inválido.'), { statusCode: 400 });
+  }
+  if (!Number.isFinite(saleInput.totalUsd) || saleInput.totalUsd < 0) {
+    throw Object.assign(new Error('Total de venta inválido.'), { statusCode: 400 });
+  }
+
   let invoiceNumber = saleInput.invoiceNumber;
   let controlNumber = saleInput.controlNumber;
 
@@ -113,6 +150,8 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
 
   const savedSale: SaleRecord = {
     ...saleInput,
+    cashierId: actor.id,
+    cashierName: actor.name,
     id: saleInput.id || `sale-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     invoiceNumber,
     controlNumber,
@@ -126,7 +165,7 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
       if (!prod) continue;
       const bucket = isFiscal ? 'fiscal' : 'no_fiscal';
       const prevBal = isFiscal ? prod.stockFiscal : prod.stockNoFiscal;
-      const newBal = Math.max(0, Number((prevBal - item.baseQuantity).toFixed(4)));
+      const newBal = Number((prevBal - item.baseQuantity).toFixed(4));
       if (isFiscal) {
         prod.stockFiscal = newBal;
       } else {
