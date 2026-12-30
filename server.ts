@@ -187,7 +187,11 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
     const unitOptions = Array.isArray(product.unitOptions) && product.unitOptions.length > 0
       ? product.unitOptions
       : [{ code: product.baseUnit, label: product.baseUnit, factor: 1, priceUsd: product.priceUsd }];
-    const unit = unitOptions.find((option) => option.code === item.unitCode);
+    const unit = unitOptions.find((option) =>
+      option.code === item.unitCode && option.label === item.unitLabel &&
+      option.factor === item.factor &&
+      roundOfficial(option.priceUsd, 4) === roundOfficial(item.unitPriceUsd, 4)
+    );
     if (!unit || item.unitLabel !== unit.label ||
         item.sku !== product.sku || item.name !== product.name ||
         (item.packLabel || '') !== (product.packUnitLabel || '') ||
