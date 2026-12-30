@@ -121,14 +121,21 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
       throw Object.assign(new Error('La sesión de caja original de la venta offline no existe o no corresponde al cajero.'), { statusCode: 409 });
     }
   }
-  if (!isQuote && saleInput.status === 'COMPLETADA' &&
+  if (!isQuote && saleInput.status === 'COMPLETADA' && !saleInput.offlineCreated &&
       (register.status !== 'ABIERTA' || !activeSession)) {
     throw Object.assign(new Error('Debe existir una sesión de caja abierta para completar una venta.'), { statusCode: 409 });
   }
-  if (actor.role === 'cashier' && (
-    register.status !== 'ABIERTA' || register.currentCashierId !== actor.id ||
-    !activeSession || activeSession.cashierId !== actor.id
-  )) throw Object.assign(new Error('Debe tener una sesión de caja abierta y asignada para registrar ventas.'), { statusCode: 409 });
+  if (actor.role === 'cashier') {
+    if (actor.assignedRegisterId !== register.id) {
+      throw Object.assign(new Error('No puede registrar ventas fuera de su caja asignada.'), { statusCode: 403 });
+    }
+    if (!saleInput.offlineCreated && (
+      register.status !== 'ABIERTA' || register.currentCashierId !== actor.id ||
+      !activeSession || activeSession.cashierId !== actor.id
+    )) {
+      throw Object.assign(new Error('Debe tener una sesión de caja abierta y asignada para registrar ventas.'), { statusCode: 409 });
+    }
+  }
   const requiredByProduct = new Map<string, number>();
   for (const item of saleInput.items) {
     if (!item.productId || !Number.isFinite(item.baseQuantity) || item.baseQuantity <= 0 ||
