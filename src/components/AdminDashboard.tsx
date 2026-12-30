@@ -701,6 +701,21 @@ export function AdminDashboard({
                 </div>
               </div>
 
+              {detailSale.status === 'ANULADA' && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-900">
+                  <div className="font-bold">Auditoría de anulación</div>
+                  <div className="mt-1 text-[11px]">
+                    Fecha: {detailSale.voidedAt ? formatDateTime(detailSale.voidedAt) : 'No registrada en versión anterior'}
+                  </div>
+                  <div className="text-[11px]">
+                    Responsable: {detailSale.voidedByName || detailSale.voidedBy || 'No registrado en versión anterior'}
+                  </div>
+                  <div className="mt-1 text-[11px] text-red-800">
+                    Estado administrativo del documento. Esta acción no confirma por sí sola la emisión física de una nota de crédito fiscal.
+                  </div>
+                </div>
+              )}
+
               <div className="border border-slate-200 rounded-lg overflow-hidden">
                 <table className="w-full text-left border-collapse">
                   <thead>
