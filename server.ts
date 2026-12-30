@@ -554,7 +554,7 @@ async function startServer() {
       });
     }
     if (client) {
-      client.balanceUsd = roundOfficial(Math.max(0, client.balanceUsd - sale.paymentBreakdown.creditoUsd), 2);
+      client.balanceUsd = roundOfficial(client.balanceUsd - sale.paymentBreakdown.creditoUsd, 2);
       client.balanceVes = roundOfficial(client.balanceUsd * db.rates.bcvUsd, 2);
     }
     saveDatabase(db);
