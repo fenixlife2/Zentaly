@@ -497,6 +497,8 @@ export function FiscalSeniatModule({
                     <th className="py-3 px-3">Rango Facturas</th>
                     <th className="py-3 px-3 text-right">Base 16% (Bs)</th>
                     <th className="py-3 px-3 text-right">IVA 16% (Bs)</th>
+                    <th className="py-3 px-3 text-right">Base 8% (Bs)</th>
+                    <th className="py-3 px-3 text-right">IVA 8% (Bs)</th>
                     <th className="py-3 px-3 text-right">Total Z (Bs)</th>
                     <th className="py-3 px-4 text-right">Acción</th>
                   </tr>
@@ -518,6 +520,8 @@ export function FiscalSeniatModule({
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono-num">{formatBs(z.taxableBase16Bs)}</td>
                       <td className="py-2.5 px-3 text-right font-mono-num">{formatBs(z.iva16Bs)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono-num">{formatBs(z.taxableBase8Bs || 0)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono-num">{formatBs(z.iva8Bs || 0)}</td>
                       <td className="py-2.5 px-3 text-right font-mono-num font-bold text-slate-900">{formatBs(z.totalSalesBs)}</td>
                       <td className="py-2.5 px-4 text-right">
                         <button
