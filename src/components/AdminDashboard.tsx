@@ -565,12 +565,12 @@ export function AdminDashboard({
       {/* Movimientos de Efectivo en Gaveta */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900">Movimientos de Efectivo en Gavetas (Ingresos / Retiros / Caja Chica)</h2>
+          <h2 className="text-sm font-bold text-slate-900">Movimientos de Efectivo en Gavetas (Ingresos / Retiros / Gastos / Reembolsos)</h2>
           <span className="text-xs text-slate-500">{filteredCashMovements.length} movimientos</span>
         </div>
         {filteredCashMovements.length === 0 ? (
           <div className="p-6 text-center text-xs text-slate-500">
-            No hay ingresos ni retiros manuales registrados para las cajas seleccionadas. Puede registrar movimientos desde &quot;Arqueo / Movs&quot; de cada caja.
+            No hay movimientos de efectivo ni reembolsos registrados para las cajas seleccionadas. Puede registrar ingresos y retiros desde &quot;Arqueo / Movs&quot; de cada caja.
           </div>
         ) : (
           <div className="overflow-x-auto">
