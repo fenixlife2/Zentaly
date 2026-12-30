@@ -652,6 +652,11 @@ export function AdminDashboard({
                         <span>Anular</span>
                       </button>
                     )}
+                    {s.status === 'COMPLETADA' && s.isFiscal && s.zReportNumber && (
+                      <span className="text-[10px] text-amber-700" title="Requiere trámite de nota de crédito fiscal fuera de este módulo">
+                        Cerrada en {s.zReportNumber}
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}
