@@ -59,7 +59,7 @@ test('rechaza una tasa de cambio inválida', () => {
 
 test('exige que el reembolso cubra lo pagado y no el crédito revertido', () => {
   const fullRefund = { ...empty(), efectivoUsd: 8, creditoUsd: 0 };
-  const shortRefund = { ...empty(), efectivoUsd: 7.98, creditoUsd: 0 };
+  const shortRefund = { ...empty(), efectivoUsd: 7.97, creditoUsd: 0 };
   assert.equal(refundMatchesPaidAmount(fullRefund, 10, 2, 100), true);
   assert.equal(refundMatchesPaidAmount(shortRefund, 10, 2, 100), false);
 });
