@@ -463,8 +463,11 @@ export function FiscalSeniatModule({
                       efectivoUsd: 0,
                       efectivoBs: 0,
                       puntoDebitoBs: 0,
+                      biopagoBs: 0,
+                      transferenciaBs: 0,
                       pagoMovilBs: 0,
                       zelleUsd: 0,
+                      casheaUsd: 0,
                       creditoUsd: 0,
                     },
                   });
