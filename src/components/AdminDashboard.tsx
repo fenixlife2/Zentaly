@@ -646,7 +646,7 @@ export function AdminDashboard({
                         type="button"
                         onClick={() => onVoidSale(s.id)}
                         className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium border border-red-200 rounded hover:bg-red-50 text-red-700"
-                        title="Emitir Nota de Crédito y reponer stock"
+                        title="Anular documento y registrar devolución de inventario"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Anular</span>
