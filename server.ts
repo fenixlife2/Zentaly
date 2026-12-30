@@ -101,6 +101,10 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   const activeSession = register.currentSessionId
     ? db.sessions.find((session) => session.id === register.currentSessionId && session.registerId === register.id && session.status === 'ABIERTA')
     : undefined;
+  if (!isQuote && saleInput.status === 'COMPLETADA' &&
+      (register.status !== 'ABIERTA' || !activeSession)) {
+    throw Object.assign(new Error('Debe existir una sesión de caja abierta para completar una venta.'), { statusCode: 409 });
+  }
   if (actor.role === 'cashier' && (
     register.status !== 'ABIERTA' || register.currentCashierId !== actor.id ||
     !activeSession || activeSession.cashierId !== actor.id
