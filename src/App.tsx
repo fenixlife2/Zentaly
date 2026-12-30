@@ -27,6 +27,7 @@ import { RegisterControlModal } from './components/RegisterControlModal.tsx';
 import { SettingsModule } from './components/SettingsModule.tsx';
 import {
   cacheBootstrap,
+  clearCachedBootstrap,
   enqueueOfflineSale,
   getCachedBootstrap,
   getOfflineQueue,
@@ -103,11 +104,16 @@ export default function App() {
       setData(fresh);
       cacheBootstrap(fresh);
     } catch (err) {
-      const cached = getCachedBootstrap();
-      if (cached) {
-        setData(cached);
+      const message = err instanceof Error ? err.message : 'No se pudo cargar la información del servidor.';
+      if (message.includes('Sesión no válida') || message.includes('Sesión vencida')) {
+        saveUserSession(null);
+        clearCachedBootstrap();
+        setUser(null);
+        setData(null);
       } else {
-        setLoadError(err instanceof Error ? err.message : 'No se pudo cargar la información del servidor.');
+        const cached = getCachedBootstrap();
+        if (cached) setData(cached);
+        else setLoadError(message);
       }
     } finally {
       setLoading(false);
@@ -121,6 +127,7 @@ export default function App() {
   }, [user, refreshBootstrap]);
 
   const handleLogin = (loggedUser: Omit<UserAccount, 'pin'>) => {
+    clearCachedBootstrap();
     saveUserSession(loggedUser);
     setUser(loggedUser);
     setAdminSection('VENTAS_CAJAS');
@@ -128,7 +135,9 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    void posApi.logout().catch(() => undefined);
     saveUserSession(null);
+    clearCachedBootstrap();
     setUser(null);
     setData(null);
   };
