@@ -604,6 +604,11 @@ async function startServer() {
       res.status(409).json({ error: 'No se puede anular: no se encontró el cliente asociado al saldo a crédito.' });
       return;
     }
+    if (sale.status === 'COMPLETADA' && sale.paymentBreakdown.creditoUsd > 0 &&
+        (!Number.isFinite(client?.balanceUsd) || client!.balanceUsd + 0.01 < sale.paymentBreakdown.creditoUsd)) {
+      res.status(409).json({ error: 'No se puede anular automáticamente: el cliente ya abonó parte del crédito de esta venta o su saldo actual no permite revertirlo sin generar un saldo incorrecto. Requiere conciliación manual del crédito.' });
+      return;
+    }
     const nowIso = new Date().toISOString();
     const amountAlreadyPaidUsd = roundOfficial(sale.totalUsd - (sale.paymentBreakdown.creditoUsd || 0), 2);
     sale.refundStatus = sale.status === 'COMPLETADA' && amountAlreadyPaidUsd > 0.02 ? 'PENDIENTE' : 'NO_APLICA';
