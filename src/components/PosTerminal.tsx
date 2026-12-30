@@ -423,6 +423,7 @@ export function PosTerminal({
         fiscalPrinterSerial: fiscalDoc ? activePrinter?.serialNumber : undefined,
         date: new Date().toISOString(),
         registerId: activeRegister?.id || 'caja-03',
+        sessionId: activeSession?.id,
         registerName: activeRegister?.code || 'CAJA 03',
         cashierId: user.id,
         cashierName: user.name,
