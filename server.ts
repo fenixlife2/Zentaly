@@ -93,6 +93,7 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   const isQuote = saleInput.documentKind === 'COTIZACION';
   if (!saleInput || !Array.isArray(saleInput.items) || saleInput.items.length === 0) throw Object.assign(new Error('La venta debe contener al menos un producto.'), { statusCode: 400 });
   if (!['FACTURA_FISCAL', 'NOTA_ENTREGA_NO_FISCAL', 'NOTA_CREDITO', 'COTIZACION'].includes(saleInput.documentKind)) throw Object.assign(new Error('Tipo de documento inválido.'), { statusCode: 400 });
+  if (saleInput.documentKind === 'NOTA_CREDITO') throw Object.assign(new Error('Las notas de crédito se generan únicamente mediante la anulación de un documento original.'), { statusCode: 400 });
   const register = db.registers.find((r) => r.id === saleInput.registerId);
   if (!register) throw Object.assign(new Error('Caja no encontrada.'), { statusCode: 400 });
   const client = db.clients.find((candidate) => candidate.id === saleInput.clientId);
@@ -511,7 +512,8 @@ async function startServer() {
       return;
     }
     const isQuote = sale.documentKind === 'COTIZACION';
-    const productsToRestore = isQuote ? [] : sale.items.map((item) => {
+    // Only completed sales deducted stock. Suspended documents and quotations must never restore it.
+    const productsToRestore = isQuote || sale.status !== 'COMPLETADA' ? [] : sale.items.map((item) => {
       const product = db.products.find((candidate) => candidate.id === item.productId);
       if (!product || !Number.isFinite(item.baseQuantity) || item.baseQuantity <= 0) {
         throw Object.assign(new Error('No se puede anular: falta un producto o una cantidad válida para restituir el inventario.'), { statusCode: 409 });
