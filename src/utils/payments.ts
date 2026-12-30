@@ -63,3 +63,14 @@ export function refundDoesNotExceedOriginal(
     refund[field] <= (original[field] || 0) + 0.01,
   );
 }
+
+export function refundMatchesPaidAmount(
+  refund: PaymentBreakdown,
+  totalUsd: number,
+  creditUsd: number,
+  rate: number,
+): boolean {
+  return Math.abs(
+    calculateRefundUsdEquivalent(refund, rate) - getPaidUsdAmount(totalUsd, creditUsd),
+  ) <= 0.02;
+}
