@@ -378,21 +378,39 @@ async function startServer() {
       res.status(403).json({ error: 'Solo puede anular sus propios documentos de la caja asignada.' });
       return;
     }
+    const isQuote = sale.documentKind === 'COTIZACION';
+    const productsToRestore = isQuote ? [] : sale.items.map((item) => {
+      const product = db.products.find((candidate) => candidate.id === item.productId);
+      if (!product || !Number.isFinite(item.baseQuantity) || item.baseQuantity <= 0) {
+        throw Object.assign(new Error('No se puede anular: falta un producto o una cantidad válida para restituir el inventario.'), { statusCode: 409 });
+      }
+      const balance = sale.isFiscal ? product.stockFiscal : product.stockNoFiscal;
+      if (!Number.isFinite(balance) || !Number.isFinite(balance + item.baseQuantity)) {
+        throw Object.assign(new Error('No se puede restituir el inventario por un saldo inválido.'), { statusCode: 409 });
+      }
+      return { item, product };
+    });
+    const client = sale.status === 'COMPLETADA' && sale.paymentBreakdown.creditoUsd > 0
+      ? db.clients.find((candidate) => candidate.id === sale.clientId)
+      : undefined;
+    if (sale.status === 'COMPLETADA' && sale.paymentBreakdown.creditoUsd > 0 && !client) {
+      res.status(409).json({ error: 'No se puede anular: no se encontró el cliente asociado al saldo a crédito.' });
+      return;
+    }
     sale.status = 'ANULADA';
     const nowIso = new Date().toISOString();
-    for (const item of sale.items) {
-      const prod = db.products.find((p) => p.id === item.productId);
-      if (!prod) continue;
-      const prevBal = sale.isFiscal ? prod.stockFiscal : prod.stockNoFiscal;
+    for (const { item, product } of productsToRestore) {
+      const prevBal = sale.isFiscal ? product.stockFiscal : product.stockNoFiscal;
       const newBal = Number((prevBal + item.baseQuantity).toFixed(4));
-      if (sale.isFiscal) prod.stockFiscal = newBal;
-      else prod.stockNoFiscal = newBal;
+      if (sale.isFiscal) product.stockFiscal = newBal;
+      else product.stockNoFiscal = newBal;
+      product.updatedAt = nowIso;
       db.kardex.unshift({
-        id: `kdx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: `kdx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         date: nowIso,
-        productId: prod.id,
-        productSku: prod.sku,
-        productName: prod.name,
+        productId: product.id,
+        productSku: product.sku,
+        productName: product.name,
         inventoryBucket: sale.isFiscal ? 'fiscal' : 'no_fiscal',
         type: 'DEVOLUCION',
         referenceDoc: `NC-${sale.invoiceNumber}`,
@@ -400,12 +418,16 @@ async function startServer() {
         qtyOut: 0,
         previousBalance: prevBal,
         newBalance: newBal,
-        unitCostUsd: prod.costUsd,
+        unitCostUsd: product.costUsd,
         userId: user.id,
         userName: user.name,
         registerId: sale.registerId,
         notes: 'Anulación / Nota de Crédito',
       });
+    }
+    if (client) {
+      client.balanceUsd = roundOfficial(Math.max(0, client.balanceUsd - sale.paymentBreakdown.creditoUsd), 2);
+      client.balanceVes = roundOfficial(client.balanceUsd * db.rates.bcvUsd, 2);
     }
     saveDatabase(db);
     res.json({ sale });
