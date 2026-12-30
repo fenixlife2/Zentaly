@@ -138,7 +138,7 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
       if (!Number.isFinite(available) || available < required) throw Object.assign(new Error('Inventario insuficiente para ' + product.name + '. Disponible: ' + available + '.'), { statusCode: 409 });
     }
   }
-  if (!['EFECTIVO_USD', 'PUNTO_DEBITO', 'PAGO_MOVIL_TRANSF', 'MIXTO', 'EFECTIVO_BS', 'CREDITO'].includes(saleInput.paymentMethod)) {
+  if (!['EFECTIVO_USD', 'EFECTIVO_BS', 'PUNTO_DEBITO', 'BIOPAGO', 'TRANSFERENCIA_BS', 'ZELLE_USD', 'CASHEA_USD', 'PAGO_MOVIL_TRANSF', 'MIXTO', 'CREDITO'].includes(saleInput.paymentMethod)) {
     throw Object.assign(new Error('Método de pago inválido.'), { statusCode: 400 });
   }
   const payment = saleInput.paymentBreakdown;
@@ -165,8 +165,8 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   }
   if (!isQuote && saleInput.status === 'COMPLETADA') {
     const paidUsdEquivalent = roundOfficial(
-      payment.efectivoUsd + payment.zelleUsd + payment.creditoUsd +
-      (payment.efectivoBs + payment.puntoDebitoBs + payment.pagoMovilBs) / saleInput.exchangeRateUsed,
+      payment.efectivoUsd + payment.zelleUsd + payment.casheaUsd + payment.creditoUsd +
+      (payment.efectivoBs + payment.puntoDebitoBs + payment.biopagoBs + payment.transferenciaBs + payment.pagoMovilBs) / saleInput.exchangeRateUsed,
       2,
     );
     if (Math.abs(paidUsdEquivalent - saleInput.totalUsd) > 0.02) {
@@ -176,6 +176,10 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
       EFECTIVO_USD: 'efectivoUsd',
       EFECTIVO_BS: 'efectivoBs',
       PUNTO_DEBITO: 'puntoDebitoBs',
+      BIOPAGO: 'biopagoBs',
+      TRANSFERENCIA_BS: 'transferenciaBs',
+      ZELLE_USD: 'zelleUsd',
+      CASHEA_USD: 'casheaUsd',
       PAGO_MOVIL_TRANSF: 'pagoMovilBs',
       CREDITO: 'creditoUsd',
     };
@@ -372,10 +376,13 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
         }
         session.byMethod.efectivoUsd = roundOfficial(session.byMethod.efectivoUsd + savedSale.paymentBreakdown.efectivoUsd, 2);
         session.byMethod.efectivoBs = roundOfficial(session.byMethod.efectivoBs + savedSale.paymentBreakdown.efectivoBs, 2);
-        session.byMethod.puntoDebitoBs = roundOfficial(session.byMethod.puntoDebitoBs + savedSale.paymentBreakdown.puntoDebitoBs, 2);
-        session.byMethod.pagoMovilBs = roundOfficial(session.byMethod.pagoMovilBs + savedSale.paymentBreakdown.pagoMovilBs, 2);
-        session.byMethod.zelleUsd = roundOfficial(session.byMethod.zelleUsd + savedSale.paymentBreakdown.zelleUsd, 2);
-        session.byMethod.creditoUsd = roundOfficial(session.byMethod.creditoUsd + savedSale.paymentBreakdown.creditoUsd, 2);
+        session.byMethod.puntoDebitoBs = roundOfficial((session.byMethod.puntoDebitoBs || 0) + savedSale.paymentBreakdown.puntoDebitoBs, 2);
+        session.byMethod.biopagoBs = roundOfficial((session.byMethod.biopagoBs || 0) + savedSale.paymentBreakdown.biopagoBs, 2);
+        session.byMethod.transferenciaBs = roundOfficial((session.byMethod.transferenciaBs || 0) + savedSale.paymentBreakdown.transferenciaBs, 2);
+        session.byMethod.pagoMovilBs = roundOfficial((session.byMethod.pagoMovilBs || 0) + savedSale.paymentBreakdown.pagoMovilBs, 2);
+        session.byMethod.zelleUsd = roundOfficial((session.byMethod.zelleUsd || 0) + savedSale.paymentBreakdown.zelleUsd, 2);
+        session.byMethod.casheaUsd = roundOfficial((session.byMethod.casheaUsd || 0) + savedSale.paymentBreakdown.casheaUsd, 2);
+        session.byMethod.creditoUsd = roundOfficial((session.byMethod.creditoUsd || 0) + savedSale.paymentBreakdown.creditoUsd, 2);
         session.expectedUsd = roundOfficial(session.expectedUsd + savedSale.paymentBreakdown.efectivoUsd, 2);
         session.expectedBs = roundOfficial(session.expectedBs + savedSale.paymentBreakdown.efectivoBs, 2);
       }
@@ -778,8 +785,11 @@ async function startServer() {
         efectivoUsd: 0,
         efectivoBs: 0,
         puntoDebitoBs: 0,
+        biopagoBs: 0,
+        transferenciaBs: 0,
         pagoMovilBs: 0,
         zelleUsd: 0,
+        casheaUsd: 0,
         creditoUsd: 0,
       },
       status: 'ABIERTA' as const,
