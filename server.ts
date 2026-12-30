@@ -88,10 +88,13 @@ function verifyAndUpgradePin(user: UserAccount, suppliedPin: string): boolean {
 }
 
 function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, actor: UserAccount): SaleRecord {
+  if (!saleInput || typeof saleInput !== 'object' ||
+      !Array.isArray(saleInput.items) || saleInput.items.length === 0) {
+    throw Object.assign(new Error('La venta debe contener al menos un producto.'), { statusCode: 400 });
+  }
   const nowIso = new Date().toISOString();
   const isFiscal = saleInput.isFiscal && saleInput.documentKind === 'FACTURA_FISCAL';
   const isQuote = saleInput.documentKind === 'COTIZACION';
-  if (!saleInput || !Array.isArray(saleInput.items) || saleInput.items.length === 0) throw Object.assign(new Error('La venta debe contener al menos un producto.'), { statusCode: 400 });
   if (!['FACTURA_FISCAL', 'NOTA_ENTREGA_NO_FISCAL', 'NOTA_CREDITO', 'COTIZACION'].includes(saleInput.documentKind)) throw Object.assign(new Error('Tipo de documento inválido.'), { statusCode: 400 });
   if (saleInput.documentKind === 'NOTA_CREDITO') throw Object.assign(new Error('Las notas de crédito se generan únicamente mediante la anulación de un documento original.'), { statusCode: 400 });
   const register = db.registers.find((r) => r.id === saleInput.registerId);
