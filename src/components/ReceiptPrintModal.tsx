@@ -343,8 +343,8 @@ export function ReceiptPrintModal({
                   <div className="flex justify-between"><span>Zelle USD:</span><span>{formatUsd(xReportData.byMethod.zelleUsd)}</span></div>
                   <div className="flex justify-between"><span>Cashea USD equiv.:</span><span>{formatUsd(xReportData.byMethod.casheaUsd || 0)}</span></div>
                   <div className="flex justify-between"><span>Crédito cliente USD:</span><span>{formatUsd(xReportData.byMethod.creditoUsd)}</span></div>
-                  {(xReportData.refundsUsd || 0) > 0 && <div className="flex justify-between text-red-700"><span>Devoluciones efectivo USD:</span><span>-{formatUsd(xReportData.refundsUsd || 0)}</span></div>}
-                  {(xReportData.refundsBs || 0) > 0 && <div className="flex justify-between text-red-700"><span>Devoluciones efectivo Bs.:</span><span>-{formatBs(xReportData.refundsBs || 0)}</span></div>}
+                  <div className="flex justify-between text-red-700"><span>Devoluciones efectivo USD:</span><span>-{formatUsd(xReportData.refundsUsd || 0)}</span></div>
+                  <div className="flex justify-between text-red-700"><span>Devoluciones efectivo Bs.:</span><span>-{formatBs(xReportData.refundsBs || 0)}</span></div>
                   <div className="flex justify-between font-bold text-xs border-t border-slate-300 pt-1">
                     <span>TOTAL TURNO USD:</span><span>{formatUsd(xReportData.totalUsd)}</span>
                   </div>
