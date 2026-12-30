@@ -92,6 +92,12 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
       !Array.isArray(saleInput.items) || saleInput.items.length === 0) {
     throw Object.assign(new Error('La venta debe contener al menos un producto.'), { statusCode: 400 });
   }
+  if (saleInput.offlineCreated) {
+    const offlineTimestamp = typeof saleInput.date === 'string' ? Date.parse(saleInput.date) : NaN;
+    if (!Number.isFinite(offlineTimestamp) || offlineTimestamp > Date.now() + 5 * 60 * 1000) {
+      throw Object.assign(new Error('La fecha de la venta offline no es válida o está adelantada.'), { statusCode: 400 });
+    }
+  }
   const nowIso = new Date().toISOString();
   const isFiscal = saleInput.isFiscal && saleInput.documentKind === 'FACTURA_FISCAL';
   const isQuote = saleInput.documentKind === 'COTIZACION';
