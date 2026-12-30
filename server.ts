@@ -141,8 +141,21 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   if (!['EFECTIVO_USD', 'EFECTIVO_BS', 'PUNTO_DEBITO', 'BIOPAGO', 'TRANSFERENCIA_BS', 'ZELLE_USD', 'CASHEA_USD', 'PAGO_MOVIL_TRANSF', 'MIXTO', 'CREDITO'].includes(saleInput.paymentMethod)) {
     throw Object.assign(new Error('Método de pago inválido.'), { statusCode: 400 });
   }
-  const payment = saleInput.paymentBreakdown;
-  if (!payment || Object.values(payment).some((amount) => !Number.isFinite(amount) || amount < 0)) throw Object.assign(new Error('Desglose de pago inválido.'), { statusCode: 400 });
+  const rawPayment = saleInput.paymentBreakdown as Partial<PaymentBreakdown> | undefined;
+  const payment: PaymentBreakdown = {
+    efectivoUsd: rawPayment?.efectivoUsd ?? 0,
+    efectivoBs: rawPayment?.efectivoBs ?? 0,
+    puntoDebitoBs: rawPayment?.puntoDebitoBs ?? 0,
+    biopagoBs: rawPayment?.biopagoBs ?? 0,
+    transferenciaBs: rawPayment?.transferenciaBs ?? 0,
+    pagoMovilBs: rawPayment?.pagoMovilBs ?? 0,
+    zelleUsd: rawPayment?.zelleUsd ?? 0,
+    casheaUsd: rawPayment?.casheaUsd ?? 0,
+    creditoUsd: rawPayment?.creditoUsd ?? 0,
+  };
+  if (!rawPayment || Object.values(payment).some((amount) => !Number.isFinite(amount) || amount < 0)) {
+    throw Object.assign(new Error('Desglose de pago inválido.'), { statusCode: 400 });
+  }
   const saleAmounts = [saleInput.exchangeRateUsed, saleInput.totalUsd, saleInput.totalVes,
     saleInput.subtotalUsd, saleInput.discountUsd, saleInput.exemptBaseUsd,
     saleInput.taxableBase16Usd, saleInput.taxableBase8Usd, saleInput.iva16Usd,
@@ -313,6 +326,7 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
     id: saleInput.id || `sale-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     invoiceNumber,
     controlNumber,
+    paymentBreakdown: payment,
     syncedAt: saleInput.offlineCreated ? nowIso : undefined,
   };
 
