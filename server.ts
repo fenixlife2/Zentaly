@@ -570,24 +570,48 @@ async function startServer() {
       return;
     }
     const nowIso = new Date().toISOString();
+    const allowedTiers: Client['tier'][] = ['Detal', 'Contratista', 'Mayorista', 'VIP'];
+    if (clientData.tier !== undefined && !allowedTiers.includes(clientData.tier)) {
+      res.status(400).json({ error: 'Categoría de cliente inválida.' });
+      return;
+    }
+    if (clientData.discountPercent !== undefined &&
+        (typeof clientData.discountPercent !== 'number' || !Number.isFinite(clientData.discountPercent) ||
+         clientData.discountPercent < 0 || clientData.discountPercent > 100)) {
+      res.status(400).json({ error: 'El descuento del cliente debe estar entre 0 y 100%.' });
+      return;
+    }
+    if (user.role === 'admin') {
+      for (const [field, value] of [
+        ['creditLimitUsd', clientData.creditLimitUsd],
+        ['balanceUsd', clientData.balanceUsd],
+        ['balanceVes', clientData.balanceVes],
+      ] as const) {
+        if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) ||
+            (field === 'creditLimitUsd' && value < 0))) {
+          res.status(400).json({ error: 'El límite y los saldos del cliente deben ser importes válidos.' });
+          return;
+        }
+      }
+    }
     if (clientData.id) {
       const idx = db.clients.findIndex((c) => c.id === clientData.id);
       if (idx < 0) { res.status(404).json({ error: 'Cliente no encontrado.' }); return; }
       const current = db.clients[idx];
       const safeChanges = {
-        rifOrCedula: clientData.rifOrCedula,
+        rifOrCedula: clientData.rifOrCedula ?? current.rifOrCedula,
         name: clientData.name.trim(),
-        tier: clientData.tier,
-        discountPercent: Number(clientData.discountPercent ?? current.discountPercent),
-        phone: clientData.phone,
-        address: clientData.address,
-        email: clientData.email,
+        tier: clientData.tier ?? current.tier,
+        discountPercent: clientData.discountPercent ?? current.discountPercent,
+        phone: clientData.phone ?? current.phone,
+        address: clientData.address ?? current.address,
+        email: clientData.email ?? current.email,
       };
       if (user.role === 'admin') {
         db.clients[idx] = { ...current, ...safeChanges,
-          creditLimitUsd: Number(clientData.creditLimitUsd ?? current.creditLimitUsd),
-          balanceUsd: Number(clientData.balanceUsd ?? current.balanceUsd),
-          balanceVes: Number(clientData.balanceVes ?? current.balanceVes),
+          creditLimitUsd: clientData.creditLimitUsd ?? current.creditLimitUsd,
+          balanceUsd: clientData.balanceUsd ?? current.balanceUsd,
+          balanceVes: clientData.balanceVes ?? current.balanceVes,
         };
       } else {
         db.clients[idx] = { ...current, ...safeChanges };
@@ -596,13 +620,13 @@ async function startServer() {
       res.json({ client: db.clients[idx] });
       return;
     }
-    const creditLimitUsd = user.role === 'admin' ? Number(clientData.creditLimitUsd || 0) : 0;
+    const creditLimitUsd = user.role === 'admin' ? (clientData.creditLimitUsd ?? 0) : 0;
     const newClient = {
       id: `cli-${Date.now()}`,
       rifOrCedula: clientData.rifOrCedula || 'V-00.000.000',
       name: clientData.name.trim(),
       tier: clientData.tier || 'Detal',
-      discountPercent: Number(clientData.discountPercent || 0),
+      discountPercent: clientData.discountPercent ?? 0,
       phone: clientData.phone || '',
       address: clientData.address || '',
       email: clientData.email || '',
