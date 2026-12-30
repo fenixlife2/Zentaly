@@ -14,11 +14,13 @@ import type {
 const OFFLINE_QUEUE_KEY = 'zentaly_pos_offline_sales_queue_v1';
 const CACHED_BOOTSTRAP_KEY = 'zentaly_pos_cached_bootstrap_v1';
 const AUTH_SESSION_KEY = 'zentaly_pos_active_user_v1';
+const AUTH_TOKEN_KEY = 'zentaly_pos_bearer_token_v1';
 
 export function getSavedUser(): Omit<UserAccount, 'pin'> | null {
   try {
-    const raw = localStorage.getItem(AUTH_SESSION_KEY) || localStorage.getItem('venepos_active_user_v1');
-    return raw ? (JSON.parse(raw) as Omit<UserAccount, 'pin'>) : null;
+    const raw = localStorage.getItem(AUTH_SESSION_KEY);
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    return raw && token ? (JSON.parse(raw) as Omit<UserAccount, 'pin'>) : null;
   } catch {
     return null;
   }
@@ -27,6 +29,7 @@ export function getSavedUser(): Omit<UserAccount, 'pin'> | null {
 export function saveUserSession(user: Omit<UserAccount, 'pin'> | null): void {
   if (!user) {
     localStorage.removeItem(AUTH_SESSION_KEY);
+    localStorage.removeItem(AUTH_TOKEN_KEY);
     return;
   }
   localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(user));
@@ -74,9 +77,8 @@ async function apiFetch<T>(url: string, options: RequestInit = {}, userId?: stri
     'Content-Type': 'application/json',
     ...((options.headers as Record<string, string>) || {}),
   };
-  if (userId) {
-    headers['x-user-id'] = userId;
-  }
+  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(url, { ...options, headers });
   if (!res.ok) {
     let msg = `Error HTTP ${res.status}`;
@@ -93,11 +95,15 @@ async function apiFetch<T>(url: string, options: RequestInit = {}, userId?: stri
 
 export const posApi = {
   getPublicUsers: () => apiFetch<{ users: Omit<UserAccount, 'pin'>[]; companyName: string }>('/api/auth/users'),
-  login: (username: string, pin: string) =>
-    apiFetch<{ user: Omit<UserAccount, 'pin'> }>('/api/auth/login', {
+  login: async (username: string, pin: string) => {
+    const result = await apiFetch<{ user: Omit<UserAccount, 'pin'>; token: string }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, pin }),
-    }),
+    });
+    localStorage.setItem(AUTH_TOKEN_KEY, result.token);
+    return result;
+  },
+  logout: () => apiFetch<void>('/api/auth/logout', { method: 'POST' }),
   bootstrap: (userId: string) => apiFetch<AppBootstrapData>('/api/bootstrap', {}, userId),
   createSale: (userId: string, sale: Omit<SaleRecord, 'id'>) =>
     apiFetch<{ sale: SaleRecord }>('/api/sales', { method: 'POST', body: JSON.stringify(sale) }, userId),
@@ -229,7 +235,8 @@ export const posApi = {
       tableCounts: Record<string, number>;
     }>('/api/system/database-info', {}, userId),
   downloadSqliteBackup: async (userId: string) => {
-    const res = await fetch('/api/system/backup-sqlite', { headers: { 'x-user-id': userId } });
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    const res = await fetch('/api/system/backup-sqlite', { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!res.ok) throw new Error('No se pudo descargar el respaldo SQLite.');
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
