@@ -459,12 +459,17 @@ async function startServer() {
 
   app.post('/api/clients/:id/abono', requireAuth, (req, res) => {
     const user = getRequestUser(req)!;
+    let cashierRegister: Register | undefined;
+    let cashierSession: CashSession | undefined;
     if (user.role === 'cashier') {
-      const register = db.registers.find((item) => item.id === user.assignedRegisterId);
-      const session = register?.currentSessionId
-        ? db.sessions.find((item) => item.id === register.currentSessionId && item.status === 'ABIERTA' && item.cashierId === user.id)
+      cashierRegister = db.registers.find((item) => item.id === user.assignedRegisterId);
+      cashierSession = cashierRegister?.currentSessionId
+        ? db.sessions.find((item) => item.id === cashierRegister!.currentSessionId &&
+          item.registerId === cashierRegister!.id && item.status === 'ABIERTA' &&
+          item.cashierId === user.id)
         : undefined;
-      if (!register || !session) {
+      if (!cashierRegister || cashierRegister.status !== 'ABIERTA' ||
+          cashierRegister.currentCashierId !== user.id || !cashierSession) {
         res.status(403).json({ error: 'Debe tener abierta su caja asignada para registrar abonos.' });
         return;
       }
@@ -474,11 +479,39 @@ async function startServer() {
       res.status(404).json({ error: 'Cliente no encontrado.' });
       return;
     }
-    const { amountUsd } = req.body as { amountUsd: number };
-    const amount = Number(amountUsd);
-    if (!Number.isFinite(amount) || amount <= 0 || amount > cli.balanceUsd) { res.status(400).json({ error: 'El abono debe ser positivo y no puede superar el saldo pendiente.' }); return; }
-    cli.balanceUsd = roundOfficial(cli.balanceUsd - amount, 2);
-    cli.balanceVes = roundOfficial(cli.balanceUsd * db.rates.bcvUsd, 2);
+    const amountUsd = req.body?.amountUsd;
+    if (typeof amountUsd !== 'number' || !Number.isFinite(amountUsd) ||
+        amountUsd <= 0 || amountUsd > cli.balanceUsd) {
+      res.status(400).json({ error: 'El abono debe ser positivo y no puede superar el saldo pendiente.' });
+      return;
+    }
+    const nextBalance = roundOfficial(cli.balanceUsd - amountUsd, 2);
+    if (nextBalance < 0) {
+      res.status(400).json({ error: 'El abono supera el saldo pendiente.' });
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    // A cashier's customer payment is cash received: reflect it in the same open session
+    // and its cash-movement audit trail, not only in the customer's outstanding balance.
+    if (cashierRegister && cashierSession) {
+      cashierSession.expectedUsd = roundOfficial(cashierSession.expectedUsd + amountUsd, 2);
+      if (!db.cashMovements) db.cashMovements = [];
+      db.cashMovements.unshift({
+        id: `cm-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        registerId: cashierRegister.id,
+        registerCode: cashierRegister.code,
+        sessionId: cashierSession.id,
+        date: nowIso,
+        type: 'INGRESO_EFECTIVO',
+        currency: 'USD',
+        amount: amountUsd,
+        reason: `Abono de cliente: ${cli.name}`,
+        userId: user.id,
+        userName: user.name,
+      });
+    }
+    cli.balanceUsd = nextBalance;
+    cli.balanceVes = roundOfficial(nextBalance * db.rates.bcvUsd, 2);
     saveDatabase(db);
     res.json({ client: cli });
   });
