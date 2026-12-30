@@ -262,6 +262,17 @@ export function ReceiptPrintModal({
 
                 <div className="text-center text-[10px] text-slate-700 space-y-0.5">
                   <div>Pago: {sale.paymentMethod.replace(/_/g, ' ')}</div>
+                  <div className="space-y-0.5">
+                    {sale.paymentBreakdown.efectivoUsd > 0 && <div>Efectivo USD: {formatUsd(sale.paymentBreakdown.efectivoUsd)}</div>}
+                    {sale.paymentBreakdown.efectivoBs > 0 && <div>Efectivo Bs.: {formatBs(sale.paymentBreakdown.efectivoBs)}</div>}
+                    {sale.paymentBreakdown.puntoDebitoBs > 0 && <div>Tarjeta / Punto: {formatBs(sale.paymentBreakdown.puntoDebitoBs)}</div>}
+                    {(sale.paymentBreakdown.biopagoBs || 0) > 0 && <div>Biopago: {formatBs(sale.paymentBreakdown.biopagoBs || 0)}</div>}
+                    {(sale.paymentBreakdown.transferenciaBs || 0) > 0 && <div>Transferencia: {formatBs(sale.paymentBreakdown.transferenciaBs || 0)}</div>}
+                    {sale.paymentBreakdown.pagoMovilBs > 0 && <div>Pago Móvil: {formatBs(sale.paymentBreakdown.pagoMovilBs)}</div>}
+                    {sale.paymentBreakdown.zelleUsd > 0 && <div>Zelle: {formatUsd(sale.paymentBreakdown.zelleUsd)}</div>}
+                    {(sale.paymentBreakdown.casheaUsd || 0) > 0 && <div>Cashea: {formatUsd(sale.paymentBreakdown.casheaUsd || 0)}</div>}
+                    {sale.paymentBreakdown.creditoUsd > 0 && <div>Crédito cliente: {formatUsd(sale.paymentBreakdown.creditoUsd)}</div>}
+                  </div>
                   <div>Recibido: {formatUsd(sale.amountReceivedUsd)} · Vuelto: {formatUsd(sale.changeUsd)}</div>
                   <div className="pt-1 font-bold">
                     {sale.isFiscal
