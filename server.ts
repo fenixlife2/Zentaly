@@ -130,6 +130,32 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   if (saleAmounts.some((amount) => !Number.isFinite(amount) || amount < 0) || saleInput.exchangeRateUsed <= 0) {
     throw Object.assign(new Error('Los montos, la tasa y los totales de la venta deben ser válidos.'), { statusCode: 400 });
   }
+  if (!isQuote && saleInput.status === 'COMPLETADA') {
+    const paidUsdEquivalent = roundOfficial(
+      payment.efectivoUsd + payment.zelleUsd + payment.creditoUsd +
+      (payment.efectivoBs + payment.puntoDebitoBs + payment.pagoMovilBs) / saleInput.exchangeRateUsed,
+      2,
+    );
+    if (Math.abs(paidUsdEquivalent - saleInput.totalUsd) > 0.02) {
+      throw Object.assign(new Error('El desglose de pagos no cubre exactamente el total de la venta.'), { statusCode: 409 });
+    }
+    const paymentMethods: Record<string, keyof PaymentBreakdown> = {
+      EFECTIVO_USD: 'efectivoUsd',
+      PUNTO_DEBITO: 'puntoDebitoBs',
+      PAGO_MOVIL_TRANSF: 'pagoMovilBs',
+    };
+    const primaryMethod = paymentMethods[saleInput.paymentMethod];
+    if (primaryMethod && Object.entries(payment).some(([key, amount]) =>
+      key !== primaryMethod && amount > 0
+    )) {
+      throw Object.assign(new Error('El desglose de pagos no corresponde al método de pago seleccionado.'), { statusCode: 409 });
+    }
+    if (saleInput.paymentMethod === 'EFECTIVO_USD' &&
+        (saleInput.amountReceivedUsd + 0.001 < saleInput.totalUsd ||
+         roundOfficial(saleInput.changeUsd, 2) !== roundOfficial(saleInput.amountReceivedUsd - saleInput.totalUsd, 2))) {
+      throw Object.assign(new Error('El efectivo recibido o el vuelto no coincide con el total de la venta.'), { statusCode: 409 });
+    }
+  }
   if (saleInput.items.some((item) => !['general_16', 'reduced_8', 'exempt_0'].includes(String(item.taxType)))) {
     throw Object.assign(new Error('Tipo de impuesto inválido en uno de los productos.'), { statusCode: 400 });
   }
@@ -200,7 +226,7 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
     roundOfficial(saleInput.totalUsd, 2) === roundOfficial(beforeIgtf + saleInput.igtf3Usd, 2) &&
     roundOfficial(saleInput.totalVes, 2) === roundOfficial(saleInput.totalUsd * saleInput.exchangeRateUsed, 2);
   if (!totalsMatch || (saleInput.igtf3Usd > 0 &&
-      (!isFiscal || saleInput.paymentMethod !== 'EFECTIVO_USD'))) {
+      (!isQuote && (!isFiscal || saleInput.paymentMethod !== 'EFECTIVO_USD')))) {
     throw Object.assign(new Error('Los totales, impuestos, IGTF o conversión a bolívares no coinciden con el cálculo del servidor.'), { statusCode: 409 });
   }
   if (!isQuote && saleInput.status === 'COMPLETADA' && payment.creditoUsd > 0) {
