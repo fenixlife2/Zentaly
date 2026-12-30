@@ -309,7 +309,7 @@ async function startServer() {
   // Sync offline sales batch
   app.post('/api/sales/sync-offline', requireAuth, (req, res) => {
     const user = getRequestUser(req)!;
-    const { sales } = req.body as { sales: Omit<SaleRecord, 'id'>[] };
+    const { sales } = req.body as { sales: (Omit<SaleRecord, 'id'> & { id: string })[] };
     if (!Array.isArray(sales) || sales.length === 0 || sales.length > 100) {
       res.status(400).json({ error: 'La cola offline debe contener entre 1 y 100 ventas.' });
       return;
