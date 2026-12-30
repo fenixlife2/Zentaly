@@ -133,6 +133,15 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   if (saleInput.items.some((item) => !['general_16', 'reduced_8', 'exempt_0'].includes(String(item.taxType)))) {
     throw Object.assign(new Error('Tipo de impuesto inválido en uno de los productos.'), { statusCode: 400 });
   }
+  if (!isQuote && saleInput.status === 'COMPLETADA' && payment.creditoUsd > 0) {
+    const client = db.clients.find((candidate) => candidate.id === saleInput.clientId);
+    if (!client) throw Object.assign(new Error('Debe seleccionar un cliente válido para registrar una venta a crédito.'), { statusCode: 400 });
+    if (!Number.isFinite(client.balanceUsd) || !Number.isFinite(client.creditLimitUsd) ||
+        client.balanceUsd < 0 || client.creditLimitUsd < 0 ||
+        roundOfficial(client.balanceUsd + payment.creditoUsd, 2) > client.creditLimitUsd) {
+      throw Object.assign(new Error('La venta supera el límite de crédito disponible del cliente.'), { statusCode: 409 });
+    }
+  }
 
   let invoiceNumber = saleInput.invoiceNumber;
   let controlNumber = saleInput.controlNumber;
