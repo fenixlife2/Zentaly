@@ -24,6 +24,7 @@ import {
 import { roundOfficial } from './src/utils/formatters.ts';
 import type {
   AppBootstrapData,
+  CashMovement,
   PaymentBreakdown,
   KardexMovement,
   PrinterBrand,
