@@ -923,6 +923,10 @@ async function startServer() {
       acc + sale.taxableBase16Usd * sale.exchangeRateUsed, 0);
     const iva16SalesBs = completedFiscalSales.reduce((acc, sale) =>
       acc + sale.iva16Usd * sale.exchangeRateUsed, 0);
+    const base8SalesBs = completedFiscalSales.reduce((acc, sale) =>
+      acc + sale.taxableBase8Usd * sale.exchangeRateUsed, 0);
+    const iva8SalesBs = completedFiscalSales.reduce((acc, sale) =>
+      acc + sale.iva8Usd * sale.exchangeRateUsed, 0);
     const igtfSalesBs = completedFiscalSales.reduce((acc, sale) =>
       acc + sale.igtf3Usd * sale.exchangeRateUsed, 0);
     const totalSalesBs = completedFiscalSales.reduce((acc, sale) => acc + sale.totalVes, 0);
@@ -950,6 +954,8 @@ async function startServer() {
       exemptSalesBs: roundOfficial(exemptSalesBs, 2),
       taxableBase16Bs: roundOfficial(base16SalesBs, 2),
       iva16Bs: roundOfficial(iva16SalesBs, 2),
+      taxableBase8Bs: roundOfficial(base8SalesBs, 2),
+      iva8Bs: roundOfficial(iva8SalesBs, 2),
       igtf3Bs: roundOfficial(igtfSalesBs, 2),
       totalSalesBs: roundOfficial(totalSalesBs, 2),
       totalSalesUsd: roundOfficial(totalUsd, 2),
