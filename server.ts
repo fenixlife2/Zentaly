@@ -1523,6 +1523,7 @@ async function startServer() {
       bcvEur: db.rates.bcvEur,
       referentialUsd: db.rates.referentialUsd,
       source: 'Actualización Manual Admin (Redondeo oficial)',
+      activeRateSource: db.rates.activeRateSource,
     });
     saveDatabase(db);
     res.json({ rates: db.rates });
@@ -1597,6 +1598,7 @@ async function startServer() {
         bcvEur: db.rates.bcvEur,
         referentialUsd: db.rates.referentialUsd,
         source: `bcv.today (${endpointUsed === 'https://bcv.today/api/v1/rate.json' ? 'API v1' : 'API'}) · Valor ${effectiveDate}`,
+        activeRateSource: db.rates.activeRateSource,
       });
       saveDatabase(db);
       res.json({
