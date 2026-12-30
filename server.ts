@@ -386,29 +386,43 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
       }
     }
 
-    // Update open register session totals
-    const register = db.registers.find((r) => r.id === savedSale.registerId);
-    if (register?.currentSessionId) {
-      const session = db.sessions.find((s) => s.id === register.currentSessionId && s.status === 'ABIERTA');
-      if (session) {
-        session.salesCount += 1;
-        session.totalSalesUsd = roundOfficial(session.totalSalesUsd + savedSale.totalUsd, 2);
-        if (isFiscal) {
-          session.totalFiscalUsd = roundOfficial(session.totalFiscalUsd + savedSale.totalUsd, 2);
-        } else {
-          session.totalNoFiscalUsd = roundOfficial(session.totalNoFiscalUsd + savedSale.totalUsd, 2);
+    // Attribute the sale to the session in which it was created. Never charge an
+    // offline sale to whichever session happens to be open when it synchronizes.
+    const targetSession = savedSale.sessionId
+      ? db.sessions.find((item) => item.id === savedSale.sessionId && item.registerId === savedSale.registerId)
+      : undefined;
+    if (targetSession) {
+      targetSession.salesCount = (targetSession.salesCount || 0) + 1;
+      targetSession.totalSalesUsd = roundOfficial((targetSession.totalSalesUsd || 0) + savedSale.totalUsd, 2);
+      if (isFiscal) {
+        targetSession.totalFiscalUsd = roundOfficial((targetSession.totalFiscalUsd || 0) + savedSale.totalUsd, 2);
+      } else {
+        targetSession.totalNoFiscalUsd = roundOfficial((targetSession.totalNoFiscalUsd || 0) + savedSale.totalUsd, 2);
+      }
+      if (!targetSession.byMethod) targetSession.byMethod = {
+        efectivoUsd: 0, efectivoBs: 0, puntoDebitoBs: 0, biopagoBs: 0,
+        transferenciaBs: 0, pagoMovilBs: 0, zelleUsd: 0, casheaUsd: 0, creditoUsd: 0,
+      };
+      targetSession.byMethod.efectivoUsd = roundOfficial((targetSession.byMethod.efectivoUsd || 0) + savedSale.paymentBreakdown.efectivoUsd, 2);
+      targetSession.byMethod.efectivoBs = roundOfficial((targetSession.byMethod.efectivoBs || 0) + savedSale.paymentBreakdown.efectivoBs, 2);
+      targetSession.byMethod.puntoDebitoBs = roundOfficial((targetSession.byMethod.puntoDebitoBs || 0) + savedSale.paymentBreakdown.puntoDebitoBs, 2);
+      targetSession.byMethod.biopagoBs = roundOfficial((targetSession.byMethod.biopagoBs || 0) + savedSale.paymentBreakdown.biopagoBs, 2);
+      targetSession.byMethod.transferenciaBs = roundOfficial((targetSession.byMethod.transferenciaBs || 0) + savedSale.paymentBreakdown.transferenciaBs, 2);
+      targetSession.byMethod.pagoMovilBs = roundOfficial((targetSession.byMethod.pagoMovilBs || 0) + savedSale.paymentBreakdown.pagoMovilBs, 2);
+      targetSession.byMethod.zelleUsd = roundOfficial((targetSession.byMethod.zelleUsd || 0) + savedSale.paymentBreakdown.zelleUsd, 2);
+      targetSession.byMethod.casheaUsd = roundOfficial((targetSession.byMethod.casheaUsd || 0) + savedSale.paymentBreakdown.casheaUsd, 2);
+      targetSession.byMethod.creditoUsd = roundOfficial((targetSession.byMethod.creditoUsd || 0) + savedSale.paymentBreakdown.creditoUsd, 2);
+      targetSession.expectedUsd = roundOfficial((targetSession.expectedUsd || 0) + savedSale.paymentBreakdown.efectivoUsd, 2);
+      targetSession.expectedBs = roundOfficial((targetSession.expectedBs || 0) + savedSale.paymentBreakdown.efectivoBs, 2);
+      // Offline sales can arrive after the shift was closed. Preserve the counted
+      // amounts and recompute the historical variance instead of altering a new shift.
+      if (targetSession.status === 'CERRADA') {
+        if (Number.isFinite(targetSession.countedUsd)) {
+          targetSession.differenceUsd = roundOfficial(targetSession.countedUsd! - targetSession.expectedUsd, 2);
         }
-        session.byMethod.efectivoUsd = roundOfficial(session.byMethod.efectivoUsd + savedSale.paymentBreakdown.efectivoUsd, 2);
-        session.byMethod.efectivoBs = roundOfficial(session.byMethod.efectivoBs + savedSale.paymentBreakdown.efectivoBs, 2);
-        session.byMethod.puntoDebitoBs = roundOfficial((session.byMethod.puntoDebitoBs || 0) + savedSale.paymentBreakdown.puntoDebitoBs, 2);
-        session.byMethod.biopagoBs = roundOfficial((session.byMethod.biopagoBs || 0) + savedSale.paymentBreakdown.biopagoBs, 2);
-        session.byMethod.transferenciaBs = roundOfficial((session.byMethod.transferenciaBs || 0) + savedSale.paymentBreakdown.transferenciaBs, 2);
-        session.byMethod.pagoMovilBs = roundOfficial((session.byMethod.pagoMovilBs || 0) + savedSale.paymentBreakdown.pagoMovilBs, 2);
-        session.byMethod.zelleUsd = roundOfficial((session.byMethod.zelleUsd || 0) + savedSale.paymentBreakdown.zelleUsd, 2);
-        session.byMethod.casheaUsd = roundOfficial((session.byMethod.casheaUsd || 0) + savedSale.paymentBreakdown.casheaUsd, 2);
-        session.byMethod.creditoUsd = roundOfficial((session.byMethod.creditoUsd || 0) + savedSale.paymentBreakdown.creditoUsd, 2);
-        session.expectedUsd = roundOfficial(session.expectedUsd + savedSale.paymentBreakdown.efectivoUsd, 2);
-        session.expectedBs = roundOfficial(session.expectedBs + savedSale.paymentBreakdown.efectivoBs, 2);
+        if (Number.isFinite(targetSession.countedBs)) {
+          targetSession.differenceBs = roundOfficial(targetSession.countedBs! - targetSession.expectedBs, 2);
+        }
       }
     }
   }
