@@ -176,7 +176,8 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   const saleAmounts = [saleInput.exchangeRateUsed, saleInput.totalUsd, saleInput.totalVes,
     saleInput.subtotalUsd, saleInput.discountUsd, saleInput.exemptBaseUsd,
     saleInput.taxableBase16Usd, saleInput.taxableBase8Usd, saleInput.iva16Usd,
-    saleInput.iva8Usd, saleInput.igtf3Usd, saleInput.amountReceivedUsd, saleInput.changeUsd];
+    saleInput.iva8Usd, saleInput.igtf3Usd, saleInput.amountReceivedUsd, saleInput.changeUsd,
+    saleInput.amountReceivedBs ?? 0, saleInput.changeBs ?? 0];
   if (saleAmounts.some((amount) => !Number.isFinite(amount) || amount < 0) || saleInput.exchangeRateUsed <= 0) {
     throw Object.assign(new Error('Los montos, la tasa y los totales de la venta deben ser válidos.'), { statusCode: 400 });
   }
@@ -223,6 +224,11 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
         (saleInput.amountReceivedUsd + 0.001 < saleInput.totalUsd ||
          roundOfficial(saleInput.changeUsd, 2) !== roundOfficial(saleInput.amountReceivedUsd - saleInput.totalUsd, 2))) {
       throw Object.assign(new Error('El efectivo recibido o el vuelto no coincide con el total de la venta.'), { statusCode: 409 });
+    }
+    if (saleInput.paymentMethod === 'EFECTIVO_BS' &&
+        ((saleInput.amountReceivedBs ?? 0) + 0.001 < saleInput.totalVes ||
+         roundOfficial(saleInput.changeBs ?? 0, 2) !== roundOfficial((saleInput.amountReceivedBs ?? 0) - saleInput.totalVes, 2))) {
+      throw Object.assign(new Error('El efectivo recibido o el vuelto en bolívares no coincide con el total de la venta.'), { statusCode: 409 });
     }
   }
   if (saleInput.items.some((item) => !['general_16', 'reduced_8', 'exempt_0'].includes(String(item.taxType)))) {
