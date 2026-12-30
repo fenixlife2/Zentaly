@@ -641,7 +641,7 @@ export function AdminDashboard({
                       <Printer className="w-3 h-3" />
                       <span>Ticket</span>
                     </button>
-                    {s.status === 'COMPLETADA' && (
+                    {s.status === 'COMPLETADA' && (!s.isFiscal || !s.zReportNumber) && (
                       <button
                         type="button"
                         onClick={() => onVoidSale(s.id)}
