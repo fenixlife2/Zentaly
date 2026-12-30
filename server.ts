@@ -833,6 +833,14 @@ async function startServer() {
         return;
       }
     }
+    const activeSession = reg.currentSessionId
+      ? db.sessions.find((item) => item.id === reg.currentSessionId && item.registerId === reg.id && item.status === 'ABIERTA')
+      : undefined;
+    if (activeSession && type !== 'INGRESO_EFECTIVO' &&
+        amount > (currency === 'USD' ? activeSession.expectedUsd : activeSession.expectedBs)) {
+      res.status(409).json({ error: 'El retiro o gasto supera el efectivo disponible en la sesión de caja.' });
+      return;
+    }
     const amt = Number(amount);
     const movement = {
       id: `cm-${Date.now()}`,
