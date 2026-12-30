@@ -20,6 +20,7 @@ import type {
   ExchangeRatesState,
   PrinterConfig,
   Product,
+  PaymentBreakdown,
   RegisterSession,
   SaleRecord,
 } from '../types.ts';
@@ -36,6 +37,7 @@ interface AdminDashboardProps {
   printers: PrinterConfig[];
   cashMovements?: CashMovement[];
   onVoidSale: (saleId: string) => Promise<void>;
+  onRefundSale: (saleId: string, refundBreakdown: PaymentBreakdown) => Promise<void>;
   onOpenRegisterControl: (registerId: string) => void;
 }
 
@@ -49,6 +51,7 @@ export function AdminDashboard({
   printers,
   cashMovements = [],
   onVoidSale,
+  onRefundSale,
   onOpenRegisterControl,
 }: AdminDashboardProps) {
   const [selectedRegisterFilter, setSelectedRegisterFilter] = useState<string>('ALL');
@@ -58,6 +61,13 @@ export function AdminDashboard({
   const [dateTo, setDateTo] = useState('');
   const [previewSale, setPreviewSale] = useState<SaleRecord | null>(null);
   const [detailSale, setDetailSale] = useState<SaleRecord | null>(null);
+  const [refundTarget, setRefundTarget] = useState<SaleRecord | null>(null);
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundError, setRefundError] = useState('');
+  const [refundAmounts, setRefundAmounts] = useState<PaymentBreakdown>({
+    efectivoUsd: 0, efectivoBs: 0, puntoDebitoBs: 0, biopagoBs: 0,
+    transferenciaBs: 0, pagoMovilBs: 0, zelleUsd: 0, casheaUsd: 0, creditoUsd: 0,
+  });
 
   const filteredSales = useMemo(() => {
     const now = Date.now();
