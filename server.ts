@@ -95,9 +95,21 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   const register = db.registers.find((r) => r.id === saleInput.registerId);
   if (!register) throw Object.assign(new Error('Caja no encontrada.'), { statusCode: 400 });
   if (actor.role === 'cashier' && (!actor.assignedRegisterId || actor.assignedRegisterId !== register.id)) throw Object.assign(new Error('No puede registrar ventas fuera de su caja asignada.'), { statusCode: 403 });
+  const activeSession = register.currentSessionId
+    ? db.sessions.find((session) => session.id === register.currentSessionId && session.registerId === register.id && session.status === 'ABIERTA')
+    : undefined;
+  if (actor.role === 'cashier' && (
+    register.status !== 'ABIERTA' || register.currentCashierId !== actor.id ||
+    !activeSession || activeSession.cashierId !== actor.id
+  )) throw Object.assign(new Error('Debe tener una sesión de caja abierta y asignada para registrar ventas.'), { statusCode: 409 });
   const requiredByProduct = new Map<string, number>();
   for (const item of saleInput.items) {
-    if (!item.productId || !Number.isFinite(item.baseQuantity) || item.baseQuantity <= 0) throw Object.assign(new Error('Producto o cantidad inválida en la venta.'), { statusCode: 400 });
+    if (!item.productId || !Number.isFinite(item.baseQuantity) || item.baseQuantity <= 0 ||
+        item.baseQuantity > 100000000 || !Number.isFinite(item.quantity) || item.quantity <= 0 ||
+        !Number.isFinite(item.factor) || item.factor <= 0 || !Number.isFinite(item.unitPriceUsd) || item.unitPriceUsd < 0 ||
+        !Number.isFinite(item.discountPercent) || item.discountPercent < 0 || item.discountPercent > 100 ||
+        !Number.isFinite(item.subtotalUsd) || item.subtotalUsd < 0 ||
+        !Number.isFinite(item.taxUsd) || item.taxUsd < 0 || !Number.isFinite(item.totalUsd) || item.totalUsd < 0) throw Object.assign(new Error('Producto, presentación, precio o cantidad inválida en la venta.'), { statusCode: 400 });
     const product = db.products.find((p) => p.id === item.productId && p.active);
     if (!product) throw Object.assign(new Error('Uno de los productos no existe o está inactivo.'), { statusCode: 400 });
     requiredByProduct.set(item.productId, (requiredByProduct.get(item.productId) || 0) + item.baseQuantity);
@@ -111,7 +123,16 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   }
   const payment = saleInput.paymentBreakdown;
   if (!payment || Object.values(payment).some((amount) => !Number.isFinite(amount) || amount < 0)) throw Object.assign(new Error('Desglose de pago inválido.'), { statusCode: 400 });
-  if (!Number.isFinite(saleInput.totalUsd) || saleInput.totalUsd < 0) throw Object.assign(new Error('Total de venta inválido.'), { statusCode: 400 });
+  const saleAmounts = [saleInput.exchangeRateUsed, saleInput.totalUsd, saleInput.totalVes,
+    saleInput.subtotalUsd, saleInput.discountUsd, saleInput.exemptBaseUsd,
+    saleInput.taxableBase16Usd, saleInput.taxableBase8Usd, saleInput.iva16Usd,
+    saleInput.iva8Usd, saleInput.igtf3Usd, saleInput.amountReceivedUsd, saleInput.changeUsd];
+  if (saleAmounts.some((amount) => !Number.isFinite(amount) || amount < 0) || saleInput.exchangeRateUsed <= 0) {
+    throw Object.assign(new Error('Los montos, la tasa y los totales de la venta deben ser válidos.'), { statusCode: 400 });
+  }
+  if (saleInput.items.some((item) => !['general_16', 'reduced_8', 'exempt_0'].includes(String(item.taxType)))) {
+    throw Object.assign(new Error('Tipo de impuesto inválido en uno de los productos.'), { statusCode: 400 });
+  }
 
   let invoiceNumber = saleInput.invoiceNumber;
   let controlNumber = saleInput.controlNumber;
