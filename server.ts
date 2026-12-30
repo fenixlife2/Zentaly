@@ -1262,6 +1262,27 @@ async function startServer() {
       return;
     }
 
+    const user = getRequestUser(req)!;
+    const configuredPrinter = db.printers.find((printer) =>
+      printer.connectionType === 'RED_IP' &&
+      printer.portOrIp === rawHost &&
+      Number(printer.tcpPort || 9100) === portNum
+    );
+    if (!configuredPrinter) {
+      res.status(403).json({ ok: false, message: 'La impresión directa solo está permitida hacia impresoras de red registradas en el sistema.' });
+      return;
+    }
+    if (user.role === 'cashier') {
+      const assignedRegister = db.registers.find((register) =>
+        register.id === user.assignedRegisterId &&
+        register.printerId === configuredPrinter.id
+      );
+      if (!assignedRegister) {
+        res.status(403).json({ ok: false, message: 'No tiene autorización para imprimir en esta impresora.' });
+        return;
+      }
+    }
+
     const timeoutMs = Math.min(Math.max(Number(body.timeoutMs) || 3000, 1000), 5000);
 
     const outcome = await new Promise<{ ok: boolean; message: string }>((resolve) => {
