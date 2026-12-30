@@ -24,8 +24,6 @@ import {
 import { roundOfficial } from './src/utils/formatters.ts';
 import {
   calculatePaymentUsdEquivalent,
-  calculateRefundUsdEquivalent,
-  getPaidUsdAmount,
   refundDoesNotExceedOriginal,
   refundMatchesPaidAmount,
 } from './src/utils/payments.ts';
