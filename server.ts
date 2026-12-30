@@ -104,6 +104,40 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
     if (!Number.isFinite(offlineTimestamp) || offlineTimestamp > Date.now() + 5 * 60 * 1000) {
       throw Object.assign(new Error('La fecha de la venta offline no es válida o está adelantada.'), { statusCode: 400 });
     }
+    const priorRateHistory = (db.rates.history || [])
+      .filter((entry) => {
+        const entryTime = Date.parse(entry.date);
+        return Number.isFinite(entryTime) && entryTime <= offlineTimestamp;
+      })
+      .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0];
+    if (priorRateHistory) {
+      const historicalRate = priorRateHistory.activeRateSource === 'BCV_EUR'
+        ? priorRateHistory.bcvEur
+        : priorRateHistory.activeRateSource === 'REFERENCIAL'
+        ? priorRateHistory.referentialUsd
+        : priorRateHistory.activeRateSource === 'BCV_USD'
+        ? priorRateHistory.bcvUsd
+        : undefined;
+      const allowedRates = Number.isFinite(historicalRate)
+        ? [historicalRate as number]
+        : [priorRateHistory.bcvUsd, priorRateHistory.bcvEur, priorRateHistory.referentialUsd];
+      if (!allowedRates.some((rate) => Number.isFinite(rate) &&
+          Math.abs(roundOfficial(rate, 2) - roundOfficial(saleInput.exchangeRateUsed, 2)) <= 0.01)) {
+        throw Object.assign(new Error('La tasa de la venta offline no coincide con el historial de tasas vigente en la fecha de la venta.'), { statusCode: 409 });
+      }
+    } else {
+      const rateUpdatedAt = Date.parse(db.rates.updatedAt);
+      if (Number.isFinite(rateUpdatedAt) && rateUpdatedAt <= offlineTimestamp) {
+        const currentHistoricalRate = db.rates.activeRateSource === 'BCV_EUR'
+          ? db.rates.bcvEur
+          : db.rates.activeRateSource === 'REFERENCIAL'
+          ? db.rates.referentialUsd
+          : db.rates.bcvUsd;
+        if (Math.abs(roundOfficial(currentHistoricalRate, 2) - roundOfficial(saleInput.exchangeRateUsed, 2)) > 0.01) {
+          throw Object.assign(new Error('La tasa de la venta offline no coincide con la tasa vigente registrada.'), { statusCode: 409 });
+        }
+      }
+    }
   }
   const nowIso = new Date().toISOString();
   const isFiscal = saleInput.isFiscal && saleInput.documentKind === 'FACTURA_FISCAL';
