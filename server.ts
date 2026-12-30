@@ -459,8 +459,8 @@ async function startServer() {
 
   app.post('/api/clients/:id/abono', requireAuth, (req, res) => {
     const user = getRequestUser(req)!;
-    let cashierRegister: Register | undefined;
-    let cashierSession: CashSession | undefined;
+    let cashierRegister: AppBootstrapData['registers'][number] | undefined;
+    let cashierSession: AppBootstrapData['sessions'][number] | undefined;
     if (user.role === 'cashier') {
       cashierRegister = db.registers.find((item) => item.id === user.assignedRegisterId);
       cashierSession = cashierRegister?.currentSessionId
