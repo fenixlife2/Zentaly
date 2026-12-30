@@ -570,7 +570,7 @@ async function startServer() {
       return;
     }
     const nowIso = new Date().toISOString();
-    const allowedTiers: Client['tier'][] = ['Detal', 'Contratista', 'Mayorista', 'VIP'];
+    const allowedTiers: AppBootstrapData['clients'][number]['tier'][] = ['Detal', 'Contratista', 'Mayorista', 'VIP'];
     if (clientData.tier !== undefined && !allowedTiers.includes(clientData.tier)) {
       res.status(400).json({ error: 'Categoría de cliente inválida.' });
       return;
