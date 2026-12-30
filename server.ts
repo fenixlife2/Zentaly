@@ -602,7 +602,22 @@ async function startServer() {
       amount: number;
       reason: string;
     };
-    const amt = Math.max(0, Number(amount || 0));
+    if (!['INGRESO_EFECTIVO', 'RETIRO_BOVEDA', 'GASTO_CAJA_CHICA'].includes(type) ||
+        !['USD', 'VES'].includes(currency) || !Number.isFinite(amount) || amount <= 0 || amount > 100000000 ||
+        (reason !== undefined && typeof reason !== 'string')) {
+      res.status(400).json({ error: 'Tipo, moneda, monto o motivo del movimiento inválido.' });
+      return;
+    }
+    if (user.role === 'cashier') {
+      const session = reg.currentSessionId
+        ? db.sessions.find((item) => item.id === reg.currentSessionId && item.registerId === reg.id && item.status === 'ABIERTA' && item.cashierId === user.id)
+        : undefined;
+      if (reg.status !== 'ABIERTA' || reg.currentCashierId !== user.id || !session) {
+        res.status(409).json({ error: 'Debe tener abierta su sesión de caja para registrar movimientos.' });
+        return;
+      }
+    }
+    const amt = Number(amount);
     const movement = {
       id: `cm-${Date.now()}`,
       registerId: reg.id,
