@@ -676,21 +676,73 @@ async function startServer() {
 
   // Products CRUD (Admin only)
   app.post('/api/products', requireAdmin, (req, res) => {
-    const p = req.body as Product;
+    const input = req.body as Partial<Product>;
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      res.status(400).json({ error: 'Datos de producto inválidos.' });
+      return;
+    }
+    const requiredText = ['sku', 'barcode', 'name', 'category', 'baseUnit', 'rubroId'] as const;
+    if (requiredText.some((key) => typeof input[key] !== 'string' || !input[key]!.trim())) {
+      res.status(400).json({ error: 'Complete los datos obligatorios del producto.' });
+      return;
+    }
+    if (!Array.isArray(input.unitOptions) || !input.unitOptions.every((unit) =>
+      unit && typeof unit.code === 'string' && typeof unit.label === 'string' &&
+      Number.isFinite(unit.factor) && unit.factor > 0 && Number.isFinite(unit.priceUsd) && unit.priceUsd >= 0
+    )) {
+      res.status(400).json({ error: 'Las presentaciones o unidades del producto son inválidas.' });
+      return;
+    }
+    const numericFields = ['costUsd', 'priceUsd', 'stockFiscal', 'stockNoFiscal', 'minStock'] as const;
+    if (numericFields.some((key) => !Number.isFinite(input[key]) || input[key]! < 0)) {
+      res.status(400).json({ error: 'Los precios y existencias deben ser números válidos no negativos.' });
+      return;
+    }
+    if (!['general_16', 'reduced_8', 'exempt_0'].includes(String(input.taxType))) {
+      res.status(400).json({ error: 'Tipo de impuesto inválido.' });
+      return;
+    }
+    if (input.packFactor !== undefined && (!Number.isFinite(input.packFactor) || input.packFactor <= 0)) {
+      res.status(400).json({ error: 'Factor de empaque inválido.' });
+      return;
+    }
+    if (input.customAttributes !== undefined && (!input.customAttributes || typeof input.customAttributes !== 'object' || Array.isArray(input.customAttributes))) {
+      res.status(400).json({ error: 'Atributos adicionales inválidos.' });
+      return;
+    }
+
     const nowIso = new Date().toISOString();
-    const existingIdx = db.products.findIndex((item) => item.id === p.id);
+    const existingIdx = typeof input.id === 'string' ? db.products.findIndex((item) => item.id === input.id) : -1;
     if (existingIdx >= 0) {
-      db.products[existingIdx] = { ...p, updatedAt: nowIso };
+      const current = db.products[existingIdx];
+      const updated: Product = {
+        ...current,
+        sku: input.sku!.trim(), barcode: input.barcode!.trim(), name: input.name!.trim(),
+        category: input.category!.trim(), baseUnit: input.baseUnit!.trim(),
+        packUnitLabel: input.packUnitLabel, packFactor: input.packFactor,
+        unitOptions: input.unitOptions, costUsd: input.costUsd!, priceUsd: input.priceUsd!,
+        taxType: input.taxType!, minStock: input.minStock!, rubroId: input.rubroId!.trim(),
+        customAttributes: input.customAttributes || {}, updatedAt: nowIso,
+      };
+      db.products[existingIdx] = updated;
       saveDatabase(db);
-      res.json({ product: db.products[existingIdx] });
+      res.json({ product: updated });
       return;
     }
     const created: Product = {
-      ...p,
-      id: p.id || `prod-${Date.now()}`,
-      active: true,
-      updatedAt: nowIso,
+      id: typeof input.id === 'string' && input.id.trim() ? input.id : `prod-${Date.now()}`,
+      sku: input.sku!.trim(), barcode: input.barcode!.trim(), name: input.name!.trim(),
+      category: input.category!.trim(), baseUnit: input.baseUnit!.trim(),
+      packUnitLabel: input.packUnitLabel, packFactor: input.packFactor,
+      unitOptions: input.unitOptions, costUsd: input.costUsd!, priceUsd: input.priceUsd!,
+      taxType: input.taxType!, stockFiscal: input.stockFiscal!, stockNoFiscal: input.stockNoFiscal!,
+      minStock: input.minStock!, rubroId: input.rubroId!.trim(),
+      customAttributes: input.customAttributes || {}, active: true, updatedAt: nowIso,
     };
+    if (db.products.some((product) => product.id === created.id || product.sku === created.sku || product.barcode === created.barcode)) {
+      res.status(409).json({ error: 'Ya existe un producto con ese identificador, SKU o código de barras.' });
+      return;
+    }
     db.products.unshift(created);
     saveDatabase(db);
     res.json({ product: created });
@@ -877,44 +929,83 @@ async function startServer() {
   // Purchases (Libro de Compras + Stock & Kardex entry) - Admin only
   app.post('/api/purchases', requireAdmin, (req, res) => {
     const user = getRequestUser(req)!;
-    const input = req.body as Omit<PurchaseRecord, 'id' | 'createdBy'>;
-    const nowIso = new Date().toISOString();
-    const purchase: PurchaseRecord = {
-      ...input,
-      id: `pur-${Date.now()}`,
-      createdBy: user.name,
-    };
-
-    for (const item of purchase.items) {
-      const prod = db.products.find((p) => p.id === item.productId);
-      if (!prod) continue;
-      const prevBal = purchase.isFiscal ? prod.stockFiscal : prod.stockNoFiscal;
-      const newBal = Number((prevBal + item.quantity).toFixed(4));
-      if (purchase.isFiscal) prod.stockFiscal = newBal;
-      else prod.stockNoFiscal = newBal;
-      prod.costUsd = item.unitCostUsd;
-      prod.updatedAt = nowIso;
-
-      db.kardex.unshift({
-        id: `kdx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        date: purchase.date || nowIso,
-        productId: prod.id,
-        productSku: prod.sku,
-        productName: prod.name,
-        inventoryBucket: purchase.isFiscal ? 'fiscal' : 'no_fiscal',
-        type: purchase.isFiscal ? 'COMPRA_FISCAL' : 'COMPRA_NO_FISCAL',
-        referenceDoc: `FAC-COMP ${purchase.invoiceNumber}`,
-        qtyIn: item.quantity,
-        qtyOut: 0,
-        previousBalance: prevBal,
-        newBalance: newBal,
-        unitCostUsd: item.unitCostUsd,
-        userId: user.id,
-        userName: user.name,
-        notes: purchase.supplierName,
-      });
+    const input = req.body as Partial<PurchaseRecord>;
+    if (!input || typeof input !== 'object' || Array.isArray(input) ||
+        typeof input.isFiscal !== 'boolean' || !Array.isArray(input.items) ||
+        input.items.length === 0 || input.items.length > 500) {
+      res.status(400).json({ error: 'Datos de compra inválidos o sin artículos.' });
+      return;
+    }
+    const requiredText = ['invoiceNumber', 'controlNumber', 'supplierRif', 'supplierName'] as const;
+    if (requiredText.some((key) => typeof input[key] !== 'string' || !input[key]!.trim())) {
+      res.status(400).json({ error: 'Complete los datos del proveedor y del documento de compra.' });
+      return;
+    }
+    const numericFields = ['exchangeRateUsed', 'exemptUsd', 'taxableBase16Usd', 'iva16Usd', 'ivaWithheldUsd', 'totalUsd', 'totalVes'] as const;
+    if (numericFields.some((key) => !Number.isFinite(input[key]) || input[key]! < 0) ||
+        !Number.isFinite(input.exchangeRateUsed) || input.exchangeRateUsed! <= 0) {
+      res.status(400).json({ error: 'Los montos de la compra y la tasa deben ser válidos.' });
+      return;
+    }
+    if (input.date !== undefined && (typeof input.date !== 'string' || !Number.isFinite(Date.parse(input.date)))) {
+      res.status(400).json({ error: 'Fecha de compra inválida.' });
+      return;
     }
 
+    // Validate every line and resolve all products before changing stock: no partial purchases.
+    const resolvedItems: { item: PurchaseRecord['items'][number]; product: Product }[] = [];
+    for (const rawItem of input.items) {
+      if (!rawItem || typeof rawItem.productId !== 'string' || !rawItem.productId ||
+          !Number.isFinite(rawItem.quantity) || rawItem.quantity <= 0 ||
+          !Number.isFinite(rawItem.unitCostUsd) || rawItem.unitCostUsd < 0 ||
+          !['general_16', 'reduced_8', 'exempt_0'].includes(String(rawItem.taxType))) {
+        res.status(400).json({ error: 'Uno de los artículos contiene datos inválidos.' });
+        return;
+      }
+      const product = db.products.find((p) => p.id === rawItem.productId && p.active);
+      if (!product) {
+        res.status(400).json({ error: 'Uno de los productos no existe o está inactivo: ' + rawItem.productId });
+        return;
+      }
+      const projected = (input.isFiscal ? product.stockFiscal : product.stockNoFiscal) +
+        resolvedItems.filter((entry) => entry.product.id === product.id).reduce((sum, entry) => sum + entry.item.quantity, 0) +
+        rawItem.quantity;
+      if (!Number.isFinite(projected) || projected > 1000000000) {
+        res.status(400).json({ error: 'La cantidad acumulada supera el límite permitido para ' + product.name + '.' });
+        return;
+      }
+      resolvedItems.push({ item: rawItem, product });
+    }
+
+    const nowIso = new Date().toISOString();
+    const purchase: PurchaseRecord = {
+      ...(input as Omit<PurchaseRecord, 'id' | 'createdBy'>),
+      id: `pur-${Date.now()}`,
+      createdBy: user.name,
+      items: resolvedItems.map(({ item, product }) => ({
+        productId: product.id, sku: product.sku, name: product.name,
+        quantity: item.quantity, unitCostUsd: item.unitCostUsd, taxType: item.taxType,
+      })),
+    };
+    const kardexEntries: KardexMovement[] = [];
+    for (const { item, product } of resolvedItems) {
+      const prevBal = input.isFiscal ? product.stockFiscal : product.stockNoFiscal;
+      const newBal = Number((prevBal + item.quantity).toFixed(4));
+      if (input.isFiscal) product.stockFiscal = newBal;
+      else product.stockNoFiscal = newBal;
+      product.costUsd = item.unitCostUsd;
+      product.updatedAt = nowIso;
+      kardexEntries.push({
+        id: `kdx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        date: purchase.date || nowIso, productId: product.id, productSku: product.sku,
+        productName: product.name, inventoryBucket: input.isFiscal ? 'fiscal' : 'no_fiscal',
+        type: input.isFiscal ? 'COMPRA_FISCAL' : 'COMPRA_NO_FISCAL',
+        referenceDoc: `FAC-COMP ${purchase.invoiceNumber}`, qtyIn: item.quantity, qtyOut: 0,
+        previousBalance: prevBal, newBalance: newBal, unitCostUsd: item.unitCostUsd,
+        userId: user.id, userName: user.name, notes: purchase.supplierName,
+      });
+    }
+    db.kardex.unshift(...kardexEntries);
     db.purchases.unshift(purchase);
     saveDatabase(db);
     res.json({ purchase });
