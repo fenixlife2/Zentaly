@@ -22,6 +22,7 @@ import {
   parseFiscalSerialFromBytes,
 } from './src/utils/printerCatalog.ts';
 import { roundOfficial } from './src/utils/formatters.ts';
+import { applyCashMovement, reconcileClosedSessionAfterOfflineCash } from './src/utils/cashReconciliation.ts';
 import {
   calculatePaymentUsdEquivalent,
   normalizePaymentBreakdown,
@@ -488,17 +489,22 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
       targetSession.byMethod.zelleUsd = roundOfficial((targetSession.byMethod.zelleUsd || 0) + savedSale.paymentBreakdown.zelleUsd, 2);
       targetSession.byMethod.casheaUsd = roundOfficial((targetSession.byMethod.casheaUsd || 0) + savedSale.paymentBreakdown.casheaUsd, 2);
       targetSession.byMethod.creditoUsd = roundOfficial((targetSession.byMethod.creditoUsd || 0) + savedSale.paymentBreakdown.creditoUsd, 2);
-      targetSession.expectedUsd = roundOfficial((targetSession.expectedUsd || 0) + savedSale.paymentBreakdown.efectivoUsd, 2);
-      targetSession.expectedBs = roundOfficial((targetSession.expectedBs || 0) + savedSale.paymentBreakdown.efectivoBs, 2);
-      // Offline sales can arrive after the shift was closed. Preserve the counted
-      // amounts and recompute the historical variance instead of altering a new shift.
+      // Reconcile offline cash against its original session. If that session was
+      // already closed, preserve the physical count and update only its variance.
       if (targetSession.status === 'CERRADA') {
-        if (Number.isFinite(targetSession.countedUsd)) {
-          targetSession.differenceUsd = roundOfficial(targetSession.countedUsd! - targetSession.expectedUsd, 2);
-        }
-        if (Number.isFinite(targetSession.countedBs)) {
-          targetSession.differenceBs = roundOfficial(targetSession.countedBs! - targetSession.expectedBs, 2);
-        }
+        const usd = reconcileClosedSessionAfterOfflineCash(
+          targetSession.expectedUsd || 0, targetSession.countedUsd, savedSale.paymentBreakdown.efectivoUsd,
+        );
+        const bs = reconcileClosedSessionAfterOfflineCash(
+          targetSession.expectedBs || 0, targetSession.countedBs, savedSale.paymentBreakdown.efectivoBs,
+        );
+        targetSession.expectedUsd = usd.expected;
+        targetSession.expectedBs = bs.expected;
+        if (usd.difference !== undefined) targetSession.differenceUsd = usd.difference;
+        if (bs.difference !== undefined) targetSession.differenceBs = bs.difference;
+      } else {
+        targetSession.expectedUsd = applyCashMovement(targetSession.expectedUsd || 0, savedSale.paymentBreakdown.efectivoUsd, 'IN');
+        targetSession.expectedBs = applyCashMovement(targetSession.expectedBs || 0, savedSale.paymentBreakdown.efectivoBs, 'IN');
       }
     }
   }
@@ -1103,11 +1109,10 @@ async function startServer() {
     if (reg.currentSessionId) {
       const session = db.sessions.find((s) => s.id === reg.currentSessionId && s.status === 'ABIERTA');
       if (session) {
-        const delta = type === 'INGRESO_EFECTIVO' ? amt : -amt;
         if (currency === 'USD') {
-          session.expectedUsd = roundOfficial(session.expectedUsd + delta, 2);
+          session.expectedUsd = applyCashMovement(session.expectedUsd, amt, type === 'INGRESO_EFECTIVO' ? 'IN' : 'OUT');
         } else {
-          session.expectedBs = roundOfficial(session.expectedBs + delta, 2);
+          session.expectedBs = applyCashMovement(session.expectedBs, amt, type === 'INGRESO_EFECTIVO' ? 'IN' : 'OUT');
         }
       }
     }
