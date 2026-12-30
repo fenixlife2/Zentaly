@@ -10,13 +10,13 @@ interface RegisterControlModalProps {
   exchangeRate: number;
   onOpenRegister: (openingUsd: number, openingBs: number) => Promise<void>;
   onCloseRegister: (countedUsd: number, countedBs: number, notes: string) => Promise<void>;
+  onPrintXReport?: () => void;
   onAddCashMovement?: (payload: {
     type: 'INGRESO_EFECTIVO' | 'RETIRO_BOVEDA' | 'GASTO_CAJA_CHICA';
     currency: 'USD' | 'VES';
     amount: number;
     reason: string;
   }) => Promise<void>;
-  onPrintXReport: () => void;
   onClose: () => void;
 }
 
@@ -39,6 +39,7 @@ export function RegisterControlModal({
   const [countedBs, setCountedBs] = useState(activeSession ? activeSession.expectedBs.toFixed(2) : '0.00');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showXReport, setShowXReport] = useState(false);
 
   // Cash movement form
   const [movType, setMovType] = useState<'INGRESO_EFECTIVO' | 'RETIRO_BOVEDA' | 'GASTO_CAJA_CHICA'>('RETIRO_BOVEDA');
@@ -89,6 +90,10 @@ export function RegisterControlModal({
   const diffUsd = activeSession ? Number(countedUsd || 0) - activeSession.expectedUsd : 0;
   const diffBs = activeSession ? Number(countedBs || 0) - activeSession.expectedBs : 0;
   const regMovements = cashMovements.filter((m) => m.registerId === register.id);
+  const sessionMovements = activeSession
+    ? regMovements.filter((movement) => movement.sessionId === activeSession.id)
+    : [];
+  const printXReport = () => window.print();
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
@@ -128,8 +133,97 @@ export function RegisterControlModal({
           </div>
         )}
 
+        <style>{`
+          @media print {
+            @page { margin: 12mm; }
+            body * { visibility: hidden !important; }
+            #zentaly-x-report, #zentaly-x-report * { visibility: visible !important; }
+            #zentaly-x-report {
+              display: block !important;
+              position: fixed !important;
+              inset: 0 !important;
+              width: 100% !important;
+              padding: 0 !important;
+              background: #fff !important;
+              color: #111 !important;
+              overflow: visible !important;
+            }
+            .x-report-actions { display: none !important; }
+          }
+        `}</style>
         <div className="p-5 max-h-[78vh] overflow-y-auto">
-          {!isOpen ? (
+          {showXReport && activeSession ? (
+            <section id="zentaly-x-report" className="space-y-4 text-xs text-slate-900">
+              <div className="border-b-2 border-slate-800 pb-3">
+                <h2 className="text-lg font-bold">REPORTE X — CORTE PARCIAL</h2>
+                <p className="font-semibold">NO CIERRA LA CAJA · NO ES REPORTE FISCAL Z</p>
+                <p className="mt-2">{register.code} — {register.name}</p>
+                <p>Cajero: {activeSession.cashierName}</p>
+                <p>Sesión: {activeSession.id}</p>
+                <p>Apertura: {formatDateTime(activeSession.openedAt)}</p>
+                <p>Emitido: {formatDateTime(new Date().toISOString())}</p>
+                <p>Tasa BCV de referencia: {formatBs(exchangeRate)} por USD</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="border border-slate-300 rounded p-3">
+                  <div className="text-slate-600">Ventas registradas ({activeSession.salesCount})</div>
+                  <strong className="text-base">{formatUsd(activeSession.totalSalesUsd)}</strong>
+                  <div>{formatBs(activeSession.totalSalesUsd * exchangeRate)}</div>
+                </div>
+                <div className="border border-slate-300 rounded p-3">
+                  <div className="text-slate-600">Efectivo esperado</div>
+                  <strong className="text-base">{formatUsd(activeSession.expectedUsd)}</strong>
+                  <div>{formatBs(activeSession.expectedBs)}</div>
+                </div>
+              </div>
+              <div>
+                <h3 className="font-bold border-b border-slate-300 pb-1 mb-2">Desglose de ventas por medio de pago</h3>
+                <div className="grid grid-cols-2 gap-x-6 gap-y-1">
+                  <span>Efectivo USD</span><strong className="text-right">{formatUsd(activeSession.byMethod.efectivoUsd)}</strong>
+                  <span>Efectivo Bs.</span><strong className="text-right">{formatBs(activeSession.byMethod.efectivoBs)}</strong>
+                  <span>Punto débito Bs.</span><strong className="text-right">{formatBs(activeSession.byMethod.puntoDebitoBs)}</strong>
+                  <span>Biopago Bs.</span><strong className="text-right">{formatBs(activeSession.byMethod.biopagoBs)}</strong>
+                  <span>Transferencia Bs.</span><strong className="text-right">{formatBs(activeSession.byMethod.transferenciaBs)}</strong>
+                  <span>Pago móvil Bs.</span><strong className="text-right">{formatBs(activeSession.byMethod.pagoMovilBs)}</strong>
+                  <span>Zelle USD</span><strong className="text-right">{formatUsd(activeSession.byMethod.zelleUsd)}</strong>
+                  <span>Cashea USD</span><strong className="text-right">{formatUsd(activeSession.byMethod.casheaUsd)}</strong>
+                  <span>Crédito USD</span><strong className="text-right">{formatUsd(activeSession.byMethod.creditoUsd)}</strong>
+                </div>
+              </div>
+              <div>
+                <h3 className="font-bold border-b border-slate-300 pb-1 mb-2">Movimientos de efectivo de esta sesión ({sessionMovements.length})</h3>
+                {sessionMovements.length === 0 ? (
+                  <p>Sin movimientos adicionales de efectivo en esta sesión.</p>
+                ) : (
+                  <table className="w-full text-left border-collapse">
+                    <thead><tr className="border-b border-slate-400"><th className="py-1">Fecha</th><th>Concepto</th><th>Responsable</th><th className="text-right">Monto</th></tr></thead>
+                    <tbody>
+                      {sessionMovements.map((movement) => {
+                        const isIncome = movement.type === 'INGRESO_EFECTIVO';
+                        const sign = isIncome ? '+' : '−';
+                        const amount = movement.currency === 'USD' ? formatUsd(movement.amount) : formatBs(movement.amount);
+                        return (
+                          <tr key={movement.id} className="border-b border-slate-200">
+                            <td className="py-1 pr-2">{formatDateTime(movement.date)}</td>
+                            <td className="py-1 pr-2">{movement.reason} ({movement.type.replace(/_/g, ' ')})</td>
+                            <td className="py-1 pr-2">{movement.userName}</td>
+                            <td className="py-1 text-right whitespace-nowrap">{sign}{amount}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+              <p className="text-[10px] text-slate-600 border-t border-slate-300 pt-2">
+                Corte informativo de la sesión abierta. Los saldos son valores esperados del sistema; este reporte no registra arqueo físico, no cierra la sesión y no sustituye el cierre Z de la impresora fiscal.
+              </p>
+              <div className="x-report-actions flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowXReport(false)} className="px-3 py-2 border border-slate-300 rounded-lg">Volver al arqueo</button>
+                <button type="button" onClick={printXReport} className="px-3 py-2 bg-[#1E293B] text-white rounded-lg">Imprimir Reporte X</button>
+              </div>
+            </section>
+          ) : !isOpen ? (
             <form onSubmit={handleOpen} className="space-y-4">
               <p className="text-xs text-slate-600">
                 La caja se encuentra <span className="font-semibold text-red-700">CERRADA</span>. Ingrese el fondo inicial de efectivo para iniciar el turno.
@@ -248,7 +342,7 @@ export function RegisterControlModal({
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={onPrintXReport}
+                  onClick={() => onPrintXReport ? onPrintXReport() : setShowXReport(true)}
                   className="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center gap-1.5"
                 >
                   <Calculator className="w-3.5 h-3.5" />

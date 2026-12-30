@@ -721,7 +721,6 @@ export default function App() {
           onOpenRegister={(u, b) => handleOpenRegister(controlReg.id, u, b)}
           onCloseRegister={(u, b, n) => handleCloseRegister(controlReg.id, u, b, n)}
           onAddCashMovement={(payload) => handleAddCashMovement(controlReg.id, payload)}
-          onPrintXReport={() => setControlRegId(null)}
           onClose={() => setControlRegId(null)}
         />
       )}
