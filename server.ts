@@ -44,7 +44,10 @@ function saveDatabase(data: AppBootstrapData) {
 let db: AppBootstrapData = loadDatabaseFromSqlite();
 
 const activeSessions = new Map<string, { userId: string; expiresAt: number }>();
+const loginAttempts = new Map<string, { count: number; windowStartedAt: number; blockedUntil?: number }>();
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_ATTEMPTS = 8;
 function getBearerToken(req: express.Request): string | undefined {
   const header = req.header('authorization') || '';
   return /^Bearer ([A-Za-z0-9_-]{40,})$/.exec(header)?.[1];
@@ -227,10 +230,28 @@ async function startServer() {
     const cleanUsername = String(username || '').trim().toLowerCase();
     const cleanPin = String(pin || '').trim();
     if (!cleanUsername || !cleanPin || cleanPin.length > 128) { res.status(400).json({ error: 'Ingrese usuario y PIN válidos.' }); return; }
+    const key = String(req.ip || req.socket.remoteAddress || 'unknown');
+    const now = Date.now();
+    let attempt = loginAttempts.get(key);
+    if (!attempt || now - attempt.windowStartedAt >= LOGIN_WINDOW_MS) {
+      attempt = { count: 0, windowStartedAt: now };
+      loginAttempts.set(key, attempt);
+    }
+    if (attempt.blockedUntil && attempt.blockedUntil > now) {
+      res.setHeader('Retry-After', String(Math.ceil((attempt.blockedUntil - now) / 1000)));
+      res.status(429).json({ error: 'Demasiados intentos. Espere 15 minutos antes de volver a intentar.' });
+      return;
+    }
     const found = db.users.find((u) => u.active && u.username.toLowerCase() === cleanUsername);
-    if (!found || !verifyAndUpgradePin(found, cleanPin)) { res.status(401).json({ error: 'Usuario o PIN incorrecto.' }); return; }
+    if (!found || !verifyAndUpgradePin(found, cleanPin)) {
+      attempt.count += 1;
+      if (attempt.count >= LOGIN_MAX_ATTEMPTS) attempt.blockedUntil = now + LOGIN_WINDOW_MS;
+      res.status(attempt.count >= LOGIN_MAX_ATTEMPTS ? 429 : 401).json({ error: attempt.count >= LOGIN_MAX_ATTEMPTS ? 'Demasiados intentos. Espere 15 minutos antes de volver a intentar.' : 'Usuario o PIN incorrecto.' });
+      return;
+    }
+    loginAttempts.delete(key);
     const token = randomBytes(32).toString('base64url');
-    activeSessions.set(token, { userId: found.id, expiresAt: Date.now() + SESSION_TTL_MS });
+    activeSessions.set(token, { userId: found.id, expiresAt: now + SESSION_TTL_MS });
     const { pin: _pin, ...safeUser } = found;
     res.json({ user: safeUser, token, expiresIn: SESSION_TTL_MS });
   });
@@ -289,16 +310,26 @@ async function startServer() {
   app.post('/api/sales/sync-offline', requireAuth, (req, res) => {
     const user = getRequestUser(req)!;
     const { sales } = req.body as { sales: Omit<SaleRecord, 'id'>[] };
-    if (!Array.isArray(sales)) {
-      res.status(400).json({ error: 'Formato inválido de cola offline.' });
+    if (!Array.isArray(sales) || sales.length === 0 || sales.length > 100) {
+      res.status(400).json({ error: 'La cola offline debe contener entre 1 y 100 ventas.' });
       return;
     }
+    const snapshot = structuredClone(db);
     const synced: SaleRecord[] = [];
-    for (const s of sales) {
-      synced.push(applySaleToDb({ ...s, offlineCreated: true }, user));
+    try {
+      for (const sale of sales) {
+        if (!sale || typeof sale.id !== 'string' || !sale.id.startsWith('off-')) throw Object.assign(new Error('Identificador de venta offline inválido.'), { statusCode: 400 });
+        const existing = db.sales.find((item) => item.id === sale.id);
+        if (existing) { synced.push(existing); continue; }
+        synced.push(applySaleToDb({ ...sale, offlineCreated: true }, user));
+      }
+      saveDatabase(db);
+      res.json({ synced });
+    } catch (err) {
+      db = snapshot;
+      const error = err as Error & { statusCode?: number };
+      res.status(error.statusCode || 400).json({ error: error.message || 'No se pudo sincronizar la cola offline.' });
     }
-    saveDatabase(db);
-    res.json({ synced });
   });
 
   // Void sale / Nota de Crédito
