@@ -189,6 +189,8 @@ export interface SaleRecord {
   paymentBreakdown: PaymentBreakdown;
   amountReceivedUsd: number;
   changeUsd: number;
+  amountReceivedBs?: number;
+  changeBs?: number;
   isFiscal: boolean;
   offlineCreated?: boolean;
   syncedAt?: string;
