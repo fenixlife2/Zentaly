@@ -303,10 +303,15 @@ async function startServer() {
   // Record a sale (POS checkout / Quote)
   app.post('/api/sales', requireAuth, (req, res) => {
     const user = getRequestUser(req)!;
-    const payload = req.body as Omit<SaleRecord, 'id'>;
-    const saved = applySaleToDb(payload, user);
-    saveDatabase(db);
-    res.json({ sale: saved });
+    try {
+      const payload = req.body as Omit<SaleRecord, 'id'>;
+      const saved = applySaleToDb(payload, user);
+      saveDatabase(db);
+      res.json({ sale: saved });
+    } catch (err) {
+      const error = err as Error & { statusCode?: number };
+      res.status(error.statusCode || 400).json({ error: error.message || 'No se pudo registrar la venta.' });
+    }
   });
 
   // Sync offline sales batch
