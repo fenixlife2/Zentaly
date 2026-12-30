@@ -599,7 +599,7 @@ async function startServer() {
     }
     const nowIso = new Date().toISOString();
     const amountAlreadyPaidUsd = roundOfficial(sale.totalUsd - (sale.paymentBreakdown.creditoUsd || 0), 2);
-    sale.refundStatus = amountAlreadyPaidUsd > 0.02 ? 'PENDIENTE' : 'COMPLETADO';
+    sale.refundStatus = sale.status === 'COMPLETADA' && amountAlreadyPaidUsd > 0.02 ? 'PENDIENTE' : 'COMPLETADO';
     sale.status = 'ANULADA';
     sale.voidedAt = nowIso;
     sale.voidedBy = user.id;
