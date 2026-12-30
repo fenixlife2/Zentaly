@@ -22,6 +22,12 @@ import {
   parseFiscalSerialFromBytes,
 } from './src/utils/printerCatalog.ts';
 import { roundOfficial } from './src/utils/formatters.ts';
+import {
+  calculatePaymentUsdEquivalent,
+  calculateRefundUsdEquivalent,
+  getPaidUsdAmount,
+  refundDoesNotExceedOriginal,
+} from './src/utils/payments.ts';
 import type {
   AppBootstrapData,
   CashMovement,
@@ -204,11 +210,7 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
     }
   }
   if (!isQuote && saleInput.status === 'COMPLETADA') {
-    const paidUsdEquivalent = roundOfficial(
-      payment.efectivoUsd + payment.zelleUsd + payment.casheaUsd + payment.creditoUsd +
-      (payment.efectivoBs + payment.puntoDebitoBs + payment.biopagoBs + payment.transferenciaBs + payment.pagoMovilBs) / saleInput.exchangeRateUsed,
-      2,
-    );
+    const paidUsdEquivalent = calculatePaymentUsdEquivalent(payment, saleInput.exchangeRateUsed);
     if (Math.abs(paidUsdEquivalent - saleInput.totalUsd) > 0.02) {
       throw Object.assign(new Error('El desglose de pagos no cubre exactamente el total de la venta.'), { statusCode: 409 });
     }
@@ -692,21 +694,12 @@ async function startServer() {
     if (Object.values(refund).some((amount) => typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0)) {
       res.status(400).json({ error: 'Los importes del reembolso deben ser números válidos y no negativos.' }); return;
     }
-    const fields: (keyof PaymentBreakdown)[] = [
-      'efectivoUsd', 'efectivoBs', 'puntoDebitoBs', 'biopagoBs',
-      'transferenciaBs', 'pagoMovilBs', 'zelleUsd', 'casheaUsd',
-    ];
-    for (const field of fields) {
-      if (refund[field] > (original[field] || 0) + 0.01) {
-        res.status(409).json({ error: 'No puede reembolsar por un medio más de lo originalmente cobrado (' + field + ').' }); return;
-      }
+    if (!refundDoesNotExceedOriginal(refund, original)) {
+      res.status(409).json({ error: 'No puede reembolsar por un medio más de lo originalmente cobrado.' });
+      return;
     }
-    const refundedUsdEquivalent = roundOfficial(
-      refund.efectivoUsd + refund.zelleUsd + refund.casheaUsd +
-      (refund.efectivoBs + refund.puntoDebitoBs + refund.biopagoBs + refund.transferenciaBs + refund.pagoMovilBs) / sale.exchangeRateUsed,
-      2,
-    );
-    const amountPaidUsd = roundOfficial(sale.totalUsd - (original.creditoUsd || 0), 2);
+    const refundedUsdEquivalent = calculateRefundUsdEquivalent(refund, sale.exchangeRateUsed);
+    const amountPaidUsd = getPaidUsdAmount(sale.totalUsd, original.creditoUsd || 0);
     if (Math.abs(refundedUsdEquivalent - amountPaidUsd) > 0.02) {
       res.status(409).json({ error: 'El desglose del reembolso debe cubrir exactamente el importe efectivamente pagado. El crédito del cliente ya se revierte por separado.' });
       return;
