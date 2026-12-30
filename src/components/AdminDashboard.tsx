@@ -723,6 +723,9 @@ export function AdminDashboard({
                     {s.status === 'ANULADA' && s.refundStatus === 'COMPLETADO' && (
                       <span className="text-[10px] font-semibold text-emerald-700">Reembolso registrado</span>
                     )}
+                    {s.status === 'ANULADA' && s.refundStatus === 'NO_APLICA' && (
+                      <span className="text-[10px] text-slate-500">Sin devolución monetaria</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -785,7 +788,7 @@ export function AdminDashboard({
                     Estado administrativo del documento. Esta acción no confirma por sí sola la emisión física de una nota de crédito fiscal.
                   </div>
                   <div className="mt-2 pt-2 border-t border-red-200 text-[11px]">
-                    Reembolso: <strong>{detailSale.refundStatus === 'COMPLETADO' ? 'Registrado' : detailSale.refundStatus === 'PENDIENTE' ? 'Pendiente de entrega' : 'Sin trazabilidad (documento antiguo)'}</strong>
+                    Reembolso: <strong>{detailSale.refundStatus === 'COMPLETADO' ? 'Registrado' : detailSale.refundStatus === 'PENDIENTE' ? 'Pendiente de entrega' : detailSale.refundStatus === 'NO_APLICA' ? 'No aplica (crédito revertido / sin cobro)' : 'Sin trazabilidad (documento antiguo)'}</strong>
                     {detailSale.refundedAt && <> · {formatDateTime(detailSale.refundedAt)}</>}
                     {detailSale.refundedByName && <> · Responsable: {detailSale.refundedByName}</>}
                   </div>
