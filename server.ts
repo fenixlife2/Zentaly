@@ -27,6 +27,7 @@ import {
   calculateRefundUsdEquivalent,
   getPaidUsdAmount,
   refundDoesNotExceedOriginal,
+  refundMatchesPaidAmount,
 } from './src/utils/payments.ts';
 import type {
   AppBootstrapData,
@@ -732,9 +733,7 @@ async function startServer() {
       res.status(409).json({ error: 'No puede reembolsar por un medio más de lo originalmente cobrado.' });
       return;
     }
-    const refundedUsdEquivalent = calculateRefundUsdEquivalent(refund, sale.exchangeRateUsed);
-    const amountPaidUsd = getPaidUsdAmount(sale.totalUsd, original.creditoUsd || 0);
-    if (Math.abs(refundedUsdEquivalent - amountPaidUsd) > 0.02) {
+    if (!refundMatchesPaidAmount(refund, sale.totalUsd, original.creditoUsd || 0, sale.exchangeRateUsed)) {
       res.status(409).json({ error: 'El desglose del reembolso debe cubrir exactamente el importe efectivamente pagado. El crédito del cliente ya se revierte por separado.' });
       return;
     }
