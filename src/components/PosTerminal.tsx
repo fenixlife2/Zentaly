@@ -1438,6 +1438,12 @@ export function PosTerminal({
                     casheaUsd: 0,
                     creditoUsd: 0,
                   },
+                  refundsUsd: cashMovements
+                    .filter((movement) => movement.sessionId === activeSession?.id && movement.type === 'DEVOLUCION_CLIENTE' && movement.currency === 'USD')
+                    .reduce((total, movement) => total + movement.amount, 0),
+                  refundsBs: cashMovements
+                    .filter((movement) => movement.sessionId === activeSession?.id && movement.type === 'DEVOLUCION_CLIENTE' && movement.currency === 'VES')
+                    .reduce((total, movement) => total + movement.amount, 0),
                 }
               : null
           }
