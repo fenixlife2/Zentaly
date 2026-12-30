@@ -111,6 +111,15 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   const activeSession = register.currentSessionId
     ? db.sessions.find((session) => session.id === register.currentSessionId && session.registerId === register.id && session.status === 'ABIERTA')
     : undefined;
+  if (saleInput.offlineCreated && saleInput.sessionId) {
+    const originSession = db.sessions.find((session) =>
+      session.id === saleInput.sessionId && session.registerId === register.id &&
+      (actor.role !== 'cashier' || session.cashierId === actor.id)
+    );
+    if (!originSession) {
+      throw Object.assign(new Error('La sesión de caja original de la venta offline no existe o no corresponde al cajero.'), { statusCode: 409 });
+    }
+  }
   if (!isQuote && saleInput.status === 'COMPLETADA' &&
       (register.status !== 'ABIERTA' || !activeSession)) {
     throw Object.assign(new Error('Debe existir una sesión de caja abierta para completar una venta.'), { statusCode: 409 });
@@ -317,6 +326,7 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
     ...saleInput,
     date: saleInput.offlineCreated ? saleInput.date : nowIso,
     registerId: register.id,
+    sessionId: saleInput.offlineCreated ? saleInput.sessionId : activeSession?.id,
     registerName: register.code,
     cashierId: actor.id,
     cashierName: actor.name,
