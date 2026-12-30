@@ -481,7 +481,7 @@ async function startServer() {
   });
 
   // Void sale / Nota de Crédito
-  app.post('/api/sales/:id/void', requireAuth, (req, res) => {
+  app.post('/api/sales/:id/void', requireAdmin, (req, res) => {
     const user = getRequestUser(req)!;
     const sale = db.sales.find((s) => s.id === req.params.id);
     if (!sale) {
@@ -490,10 +490,6 @@ async function startServer() {
     }
     if (sale.status === 'ANULADA') {
       res.status(400).json({ error: 'El documento ya se encuentra anulado.' });
-      return;
-    }
-    if (user.role === 'cashier' && (!user.assignedRegisterId || sale.cashierId !== user.id || sale.registerId !== user.assignedRegisterId)) {
-      res.status(403).json({ error: 'Solo puede anular sus propios documentos de la caja asignada.' });
       return;
     }
     const isQuote = sale.documentKind === 'COTIZACION';
