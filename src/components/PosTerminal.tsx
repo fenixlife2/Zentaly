@@ -280,6 +280,13 @@ export function PosTerminal({
 
   const receivedUsdNum = Number(amountReceivedInput || 0);
   const changeUsd = Math.max(0, roundOfficial(receivedUsdNum - totals.totalUsd, 2));
+  const receivedBsNum = Number(amountReceivedInput || 0);
+  const changeBs = Math.max(0, roundOfficial(receivedBsNum - totals.totalVes, 2));
+  const selectPaymentMethod = (method: PaymentMethodCode) => {
+    setPaymentMethod(method);
+    if (method === 'EFECTIVO_USD') setAmountReceivedInput(totals.totalUsd.toFixed(2));
+    if (method === 'EFECTIVO_BS') setAmountReceivedInput(totals.totalVes.toFixed(2));
+  };
 
   // Search filter
   const searchResults = useMemo(() => {
@@ -447,6 +454,8 @@ export function PosTerminal({
         paymentBreakdown: breakdown,
         amountReceivedUsd: paymentMethod === 'EFECTIVO_USD' ? Math.max(receivedUsdNum, totals.totalUsd) : totals.totalUsd,
         changeUsd: paymentMethod === 'EFECTIVO_USD' ? changeUsd : 0,
+        amountReceivedBs: paymentMethod === 'EFECTIVO_BS' ? Math.max(receivedBsNum, totals.totalVes) : 0,
+        changeBs: paymentMethod === 'EFECTIVO_BS' ? changeBs : 0,
         isFiscal: fiscalDoc,
         offlineCreated: isOffline,
         status: 'COMPLETADA',
@@ -983,7 +992,7 @@ export function PosTerminal({
                 <button
                   key={method}
                   type="button"
-                  onClick={() => setPaymentMethod(method)}
+                  onClick={() => selectPaymentMethod(method)}
                   className={`px-2 py-2 rounded-md border text-[11px] font-semibold transition-colors whitespace-nowrap ${
                     paymentMethod === method
                       ? 'border-[#1E293B] bg-slate-100 text-slate-900 ring-1 ring-[#1E293B]'
@@ -1021,28 +1030,30 @@ export function PosTerminal({
               </button>
             </div>
 
-            {/* Amount Received & Change */}
-            <div className="space-y-1 pt-0.5 border-t border-slate-100">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-slate-600">Monto Recibido ($):</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={amountReceivedInput}
-                  onChange={(e) => setAmountReceivedInput(e.target.value)}
-                  className="w-24 px-2 py-1 text-right font-mono-num text-xs font-bold text-slate-900 border border-slate-300 rounded-md focus:outline-none focus:border-[#EA580C]"
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-600">Cambio / Vuelto:</span>
-                <span className="font-mono-num text-xs font-bold text-slate-900">
-                  {formatUsd(changeUsd)}{' '}
-                  <span className="text-[10px] font-normal text-slate-500">
-                    ({formatBs(changeUsd * activeRate)})
+            {/* Cash received and change, in the currency actually handed over */}
+            {(paymentMethod === 'EFECTIVO_USD' || paymentMethod === 'EFECTIVO_BS') && (
+              <div className="space-y-1 pt-0.5 border-t border-slate-100">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-600">{paymentMethod === 'EFECTIVO_BS' ? 'Monto Recibido (Bs.):' : 'Monto Recibido ($):'}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={amountReceivedInput}
+                    onChange={(e) => setAmountReceivedInput(e.target.value)}
+                    className="w-28 px-2 py-1 text-right font-mono-num text-xs font-bold text-slate-900 border border-slate-300 rounded-md focus:outline-none focus:border-[#EA580C]"
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-slate-600">Cambio / Vuelto:</span>
+                  <span className="font-mono-num text-xs font-bold text-slate-900">
+                    {paymentMethod === 'EFECTIVO_BS'
+                      ? `${formatBs(changeBs)} (${formatUsd(changeBs / activeRate)})`
+                      : `${formatUsd(changeUsd)} (${formatBs(changeUsd * activeRate)})`}
                   </span>
-                </span>
+                </div>
               </div>
-            </div>
+            )}
 
             {feedbackMsg && (
               <div
