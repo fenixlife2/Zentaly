@@ -818,16 +818,38 @@ export function AdminDashboard({
                     <div className="flex justify-between font-mono-num"><span>Efectivo Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.efectivoBs)}</span></div>
                   )}
                   {detailSale.paymentBreakdown.puntoDebitoBs > 0 && (
-                    <div className="flex justify-between font-mono-num"><span>Punto Débito Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.puntoDebitoBs)}</span></div>
+                    <div className="flex justify-between font-mono-num"><span>Tarjeta / Punto Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.puntoDebitoBs)}</span></div>
+                  )}
+                  {(detailSale.paymentBreakdown.biopagoBs || 0) > 0 && (
+                    <div className="flex justify-between font-mono-num"><span>Biopago Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.biopagoBs || 0)}</span></div>
+                  )}
+                  {(detailSale.paymentBreakdown.transferenciaBs || 0) > 0 && (
+                    <div className="flex justify-between font-mono-num"><span>Transferencia Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.transferenciaBs || 0)}</span></div>
                   )}
                   {detailSale.paymentBreakdown.pagoMovilBs > 0 && (
-                    <div className="flex justify-between font-mono-num"><span>Pago Móvil / Transf. Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.pagoMovilBs)}</span></div>
+                    <div className="flex justify-between font-mono-num"><span>Pago Móvil Bs.:</span><span>{formatBs(detailSale.paymentBreakdown.pagoMovilBs)}</span></div>
                   )}
                   {detailSale.paymentBreakdown.zelleUsd > 0 && (
                     <div className="flex justify-between font-mono-num"><span>Zelle USD:</span><span>{formatUsd(detailSale.paymentBreakdown.zelleUsd)}</span></div>
                   )}
+                  {(detailSale.paymentBreakdown.casheaUsd || 0) > 0 && (
+                    <div className="flex justify-between font-mono-num"><span>Cashea USD equiv.:</span><span>{formatUsd(detailSale.paymentBreakdown.casheaUsd || 0)}</span></div>
+                  )}
                   {detailSale.paymentBreakdown.creditoUsd > 0 && (
                     <div className="flex justify-between font-mono-num"><span>Crédito USD:</span><span>{formatUsd(detailSale.paymentBreakdown.creditoUsd)}</span></div>
+                  )}
+                  {detailSale.refundBreakdown && (
+                    <div className="pt-2 mt-2 border-t border-slate-200">
+                      <div className="font-bold text-slate-800">Reembolso registrado</div>
+                      <div>Efectivo USD: {formatUsd(detailSale.refundBreakdown.efectivoUsd)}</div>
+                      <div>Efectivo Bs.: {formatBs(detailSale.refundBreakdown.efectivoBs)}</div>
+                      <div>Tarjeta/Punto Bs.: {formatBs(detailSale.refundBreakdown.puntoDebitoBs)}</div>
+                      <div>Biopago Bs.: {formatBs(detailSale.refundBreakdown.biopagoBs || 0)}</div>
+                      <div>Transferencia Bs.: {formatBs(detailSale.refundBreakdown.transferenciaBs || 0)}</div>
+                      <div>Pago Móvil Bs.: {formatBs(detailSale.refundBreakdown.pagoMovilBs)}</div>
+                      <div>Zelle USD: {formatUsd(detailSale.refundBreakdown.zelleUsd)}</div>
+                      <div>Cashea USD: {formatUsd(detailSale.refundBreakdown.casheaUsd || 0)}</div>
+                    </div>
                   )}
                 </div>
 
