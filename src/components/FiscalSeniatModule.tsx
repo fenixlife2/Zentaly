@@ -196,7 +196,7 @@ export function FiscalSeniatModule({
         formatDateOnly(s.date),
         s.clientRif,
         s.clientName,
-        s.status === 'ANULADA' ? 'NC' : 'FC',
+        s.status === 'ANULADA' ? 'ANULADA' : 'FC',
         s.invoiceNumber,
         s.controlNumber,
         s.zReportNumber || 'PENDIENTE',
