@@ -967,6 +967,14 @@ async function startServer() {
     const existingIdx = typeof input.id === 'string' ? db.products.findIndex((item) => item.id === input.id) : -1;
     if (existingIdx >= 0) {
       const current = db.products[existingIdx];
+      const duplicate = db.products.some((product, index) =>
+        index !== existingIdx &&
+        (product.sku === input.sku!.trim() || product.barcode === input.barcode!.trim())
+      );
+      if (duplicate) {
+        res.status(409).json({ error: 'Ya existe otro producto con ese SKU o código de barras.' });
+        return;
+      }
       const updated: Product = {
         ...current,
         sku: input.sku!.trim(), barcode: input.barcode!.trim(), name: input.name!.trim(),
