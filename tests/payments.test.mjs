@@ -90,3 +90,26 @@ test('normalizar no borra importes históricos válidos ni convierte números fi
   assert.equal(normalized.efectivoUsd, 0.01);
   assert.equal(normalized.casheaUsd, 9.75);
 });
+
+
+test('los movimientos de caja suman ingresos y rechazan retiros que exceden el efectivo', async () => {
+  const { applyCashMovement } = await import('../src/utils/cashReconciliation.ts');
+  assert.equal(applyCashMovement(20, 5.25, 'IN'), 25.25);
+  assert.equal(applyCashMovement(20, 5.25, 'OUT'), 14.75);
+  assert.throws(() => applyCashMovement(2, 2.01, 'OUT'), /supera el efectivo disponible/i);
+  assert.throws(() => applyCashMovement(-1, 1, 'IN'), /números válidos/i);
+});
+
+test('una venta offline posterior al cierre conserva el conteo físico y recalcula la diferencia', async () => {
+  const { reconcileClosedSessionAfterOfflineCash } = await import('../src/utils/cashReconciliation.ts');
+  const result = reconcileClosedSessionAfterOfflineCash(50, 52, 7.5);
+  assert.equal(result.expected, 57.5);
+  assert.equal(result.difference, -5.5);
+});
+
+test('una sesión sin conteo previo reconcilia efectivo sin inventar una diferencia', async () => {
+  const { reconcileClosedSessionAfterOfflineCash } = await import('../src/utils/cashReconciliation.ts');
+  const result = reconcileClosedSessionAfterOfflineCash(10, undefined, 3);
+  assert.equal(result.expected, 13);
+  assert.equal(result.difference, undefined);
+});
