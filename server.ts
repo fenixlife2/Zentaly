@@ -233,7 +233,7 @@ async function startServer() {
   // Bootstrap scoped by user role (cashier does not receive admin-only accounting books or other users' PINs)
   app.get('/api/bootstrap', requireAuth, (req, res) => {
     const user = getRequestUser(req)!;
-    const safeUsers = db.users.map(({ pin: _pin, ...rest }) => ({ ...rest, pin: user.role === 'admin' ? _pin : '****' }));
+    const safeUsers = db.users.map(({ pin: _pin, ...rest }) => ({ ...rest, pin: '' }));
     if (user.role === 'cashier') {
       const ownRegisterId = user.assignedRegisterId;
       res.json({
