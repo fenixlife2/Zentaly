@@ -133,6 +133,76 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   if (saleInput.items.some((item) => !['general_16', 'reduced_8', 'exempt_0'].includes(String(item.taxType)))) {
     throw Object.assign(new Error('Tipo de impuesto inválido en uno de los productos.'), { statusCode: 400 });
   }
+
+  // Recalculate every line and document total from the trusted product catalogue.
+  // The browser may request a discount, but it cannot choose a different unit price,
+  // presentation factor, tax class, subtotal, tax amount or document total.
+  const computed = {
+    gross: 0, discount: 0, exempt: 0, taxable16: 0, taxable8: 0, iva16: 0, iva8: 0,
+  };
+  for (const item of saleInput.items) {
+    const product = db.products.find((candidate) => candidate.id === item.productId)!;
+    const unitOptions = Array.isArray(product.unitOptions) && product.unitOptions.length > 0
+      ? product.unitOptions
+      : [{ code: product.baseUnit, label: product.baseUnit, factor: 1, priceUsd: product.priceUsd }];
+    const unit = unitOptions.find((option) => option.code === item.unitCode);
+    if (!unit || item.unitLabel !== unit.label ||
+        !Number.isFinite(unit.factor) || unit.factor <= 0 ||
+        !Number.isFinite(unit.priceUsd) || unit.priceUsd < 0 ||
+        item.factor !== unit.factor ||
+        roundOfficial(item.unitPriceUsd, 4) !== roundOfficial(unit.priceUsd, 4) ||
+        roundOfficial(item.baseQuantity, 4) !== roundOfficial(item.quantity * unit.factor, 4)) {
+      throw Object.assign(new Error('La presentación, el factor o el precio unitario no coincide con el catálogo del producto.'), { statusCode: 409 });
+    }
+    if (!isQuote && item.taxType !== (isFiscal ? product.taxType : 'exempt_0')) {
+      throw Object.assign(new Error('El tipo de impuesto de la línea no coincide con la configuración del producto.'), { statusCode: 409 });
+    }
+    const gross = item.quantity * unit.priceUsd;
+    const discount = gross * (item.discountPercent / 100);
+    const net = roundOfficial(gross - discount, 2);
+    const taxType = item.taxType;
+    const taxRate = taxType === 'general_16'
+      ? db.settings.ivaGeneralPercent / 100
+      : taxType === 'reduced_8'
+      ? db.settings.ivaReducedPercent / 100
+      : 0;
+    const tax = roundOfficial(net * taxRate, 2);
+    const lineTotal = roundOfficial(net + tax, 2);
+    if (roundOfficial(item.subtotalUsd, 2) !== net ||
+        roundOfficial(item.taxUsd, 2) !== tax ||
+        roundOfficial(item.totalUsd, 2) !== lineTotal) {
+      throw Object.assign(new Error('El subtotal, IVA o total de una línea no coincide con el cálculo del servidor.'), { statusCode: 409 });
+    }
+    computed.gross += gross;
+    computed.discount += discount;
+    if (taxType === 'exempt_0') computed.exempt += net;
+    else if (taxType === 'reduced_8') { computed.taxable8 += net; computed.iva8 += tax; }
+    else { computed.taxable16 += net; computed.iva16 += tax; }
+  }
+  const expectedSubtotal = roundOfficial(computed.gross, 2);
+  const expectedDiscount = roundOfficial(computed.discount, 2);
+  const expectedExempt = roundOfficial(computed.exempt, 2);
+  const expectedTaxable16 = roundOfficial(computed.taxable16, 2);
+  const expectedTaxable8 = roundOfficial(computed.taxable8, 2);
+  const expectedIva16 = roundOfficial(computed.iva16, 2);
+  const expectedIva8 = roundOfficial(computed.iva8, 2);
+  const beforeIgtf = roundOfficial(expectedExempt + expectedTaxable16 + expectedTaxable8 + expectedIva16 + expectedIva8, 2);
+  const expectedIgtf = roundOfficial(beforeIgtf * (db.settings.igtfPercent / 100), 2);
+  const totalsMatch =
+    roundOfficial(saleInput.subtotalUsd, 2) === expectedSubtotal &&
+    roundOfficial(saleInput.discountUsd, 2) === expectedDiscount &&
+    roundOfficial(saleInput.exemptBaseUsd, 2) === expectedExempt &&
+    roundOfficial(saleInput.taxableBase16Usd, 2) === expectedTaxable16 &&
+    roundOfficial(saleInput.taxableBase8Usd, 2) === expectedTaxable8 &&
+    roundOfficial(saleInput.iva16Usd, 2) === expectedIva16 &&
+    roundOfficial(saleInput.iva8Usd, 2) === expectedIva8 &&
+    (roundOfficial(saleInput.igtf3Usd, 2) === 0 || roundOfficial(saleInput.igtf3Usd, 2) === expectedIgtf) &&
+    roundOfficial(saleInput.totalUsd, 2) === roundOfficial(beforeIgtf + saleInput.igtf3Usd, 2) &&
+    roundOfficial(saleInput.totalVes, 2) === roundOfficial(saleInput.totalUsd * saleInput.exchangeRateUsed, 2);
+  if (!totalsMatch || (saleInput.igtf3Usd > 0 &&
+      (!isFiscal || saleInput.paymentMethod !== 'EFECTIVO_USD'))) {
+    throw Object.assign(new Error('Los totales, impuestos, IGTF o conversión a bolívares no coinciden con el cálculo del servidor.'), { statusCode: 409 });
+  }
   if (!isQuote && saleInput.status === 'COMPLETADA' && payment.creditoUsd > 0) {
     const client = db.clients.find((candidate) => candidate.id === saleInput.clientId);
     if (!client) throw Object.assign(new Error('Debe seleccionar un cliente válido para registrar una venta a crédito.'), { statusCode: 400 });
