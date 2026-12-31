@@ -16,6 +16,7 @@ import type {
   ExchangeRatesState,
   KardexMovement,
   Product,
+  ProductSupplierAssociation,
   RubroTemplate,
   TaxRateType,
 } from '../types.ts';
@@ -76,6 +77,8 @@ export function InventoryModule({
   const [stockNoFiscal, setStockNoFiscal] = useState('0');
   const [minStock, setMinStock] = useState('10');
   const [customAttrs, setCustomAttrs] = useState<Record<string, string | number | boolean>>({});
+  const [formTab, setFormTab] = useState<'GENERAL' | 'PROVEEDORES'>('GENERAL');
+  const [supplierAssociations, setSupplierAssociations] = useState<ProductSupplierAssociation[]>([]);
 
   // Movement / Transfer Modal
   const [moveProduct, setMoveProduct] = useState<Product | null>(null);
@@ -93,7 +96,8 @@ export function InventoryModule({
       return (
         p.sku.toLowerCase().includes(q) ||
         p.barcode.toLowerCase().includes(q) ||
-        p.name.toLowerCase().includes(q)
+        p.name.toLowerCase().includes(q) ||
+      (p.supplierAssociations || []).some((a) => (a.supplierName + ' ' + (a.supplierRif || '') + ' ' + a.supplierProductCode + ' ' + (a.supplierBarcode || '')).toLowerCase().includes(q))
       );
     });
   }, [products, search, categoryFilter]);
@@ -135,6 +139,8 @@ export function InventoryModule({
     setStockNoFiscal('0');
     setMinStock('10');
     setCustomAttrs({});
+    setSupplierAssociations([]);
+    setFormTab('GENERAL');
     setShowProductForm(true);
   };
 
@@ -155,11 +161,24 @@ export function InventoryModule({
     setStockNoFiscal(String(p.stockNoFiscal));
     setMinStock(String(p.minStock));
     setCustomAttrs(p.customAttributes || {});
+    setSupplierAssociations(p.supplierAssociations || []);
+    setFormTab('GENERAL');
     setShowProductForm(true);
   };
 
   const handleSaveProductForm = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (supplierAssociations.some((a) => !a.supplierName.trim() || !a.supplierProductCode.trim())) {
+      window.alert('Complete el nombre del proveedor y su código de producto en cada asociación, o elimine la fila incompleta.');
+      setFormTab('PROVEEDORES');
+      return;
+    }
+    const supplierKeys = supplierAssociations.map((a) => (a.supplierRif || a.supplierName).trim().toLowerCase());
+    if (new Set(supplierKeys).size !== supplierKeys.length) {
+      window.alert('Cada proveedor debe aparecer una sola vez por producto.');
+      setFormTab('PROVEEDORES');
+      return;
+    }
     const pUsd = Number(priceUsd || 0);
     const factorNum = Number(packFactor || 1);
     const unitOptions: Product['unitOptions'] = [
@@ -192,6 +211,7 @@ export function InventoryModule({
       minStock: Number(minStock || 0),
       rubroId: activeRubro.id,
       customAttributes: customAttrs,
+      supplierAssociations,
       active: true,
     });
     setShowProductForm(false);
@@ -591,7 +611,11 @@ export function InventoryModule({
             </div>
 
             <div className="overflow-y-auto flex-1 p-4 sm:p-5">
-              <div className={`grid grid-cols-1 gap-5 ${showCalculator ? 'lg:grid-cols-12' : ''}`}>
+              <div className="flex flex-wrap gap-2 mb-4 border-b border-slate-200 pb-3">
+                <button type="button" onClick={() => setFormTab('GENERAL')} className={"px-3 py-2 rounded-lg text-xs font-semibold " + (formTab === 'GENERAL' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700')}>Datos del producto</button>
+                <button type="button" onClick={() => setFormTab('PROVEEDORES')} className={"px-3 py-2 rounded-lg text-xs font-semibold " + (formTab === 'PROVEEDORES' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700')}>Proveedores Asociados al producto ({supplierAssociations.length})</button>
+              </div>
+              <div hidden={formTab !== 'GENERAL'} className={`grid grid-cols-1 gap-5 ${showCalculator ? 'lg:grid-cols-12' : ''}`}>
                 <div className={`space-y-5 text-xs ${showCalculator ? 'lg:col-span-8' : ''}`}>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
@@ -699,7 +723,7 @@ export function InventoryModule({
                   Campos Dinámicos del Rubro: {activeRubro.name}
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {activeRubro.fields.map((field) => {
+                  {activeRubro.fields.filter((field) => !field.categories || field.categories.includes(category)).map((field) => {
                     const val = customAttrs[field.key];
                     return (
                       <div key={field.key}>
@@ -763,6 +787,25 @@ export function InventoryModule({
               </div>
             </div>
 
+              <div hidden={formTab !== "PROVEEDORES"} className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><h4 className="font-bold text-slate-800">Proveedores Asociados al producto</h4><p className="text-xs text-slate-500 mt-1">Un mismo producto interno puede tener referencias, códigos y costos distintos según cada proveedor.</p></div>
+                  <button type="button" onClick={() => setSupplierAssociations((prev) => [...prev, { id: "sup-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7), supplierName: "", supplierProductCode: "", currency: "USD", active: true, preferred: prev.length === 0 }])} className="px-3 py-2 rounded-lg bg-[#EA580C] text-white text-xs font-semibold">+ Asociar proveedor</button>
+                </div>
+                {supplierAssociations.length === 0 ? <div className="border border-dashed border-slate-300 rounded-lg p-8 text-center text-sm text-slate-500">Este producto todavía no tiene proveedores asociados.</div> : supplierAssociations.map((association, index) => (
+                  <section key={association.id} className="border border-slate-200 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2"><strong className="text-sm text-slate-800">Proveedor {index + 1}</strong><button type="button" onClick={() => setSupplierAssociations((prev) => prev.filter((a) => a.id !== association.id))} className="text-xs text-red-600 hover:underline">Eliminar asociación</button></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {([["supplierName","Nombre del proveedor"],["supplierRif","RIF / Identificación"],["supplierProductCode","Código del producto según proveedor"],["supplierBarcode","Código de barras del proveedor"],["catalogReference","Referencia de catálogo"],["brand","Marca suministrada"],["purchaseUnit","Unidad / presentación de compra"],["minimumPurchaseQuantity","Cantidad mínima de compra"],["leadTimeDays","Tiempo de entrega (días)"],["costUsd","Costo de referencia (USD)"],["lastPurchaseCostUsd","Último costo de compra (USD)"]] as const).map(([key,label]) => (
+                        <label key={key} className="block text-xs font-semibold text-slate-700">{label}<input type={["minimumPurchaseQuantity","leadTimeDays","costUsd","lastPurchaseCostUsd"].includes(key) ? "number" : "text"} min={["minimumPurchaseQuantity","leadTimeDays","costUsd","lastPurchaseCostUsd"].includes(key) ? "0" : undefined} step="any" value={String(association[key] ?? "")} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => a.id === association.id ? { ...a, [key]: ["minimumPurchaseQuantity","leadTimeDays","costUsd","lastPurchaseCostUsd"].includes(key) ? (e.target.value === "" ? undefined : Number(e.target.value)) : e.target.value } : a))} className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg font-normal" /></label>
+                      ))}
+                      <label className="block text-xs font-semibold text-slate-700">Moneda del costo<select value={association.currency || "USD"} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => a.id === association.id ? { ...a, currency: e.target.value as ProductSupplierAssociation["currency"] } : a))} className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg font-normal"><option value="USD">USD</option><option value="VES">Bolívares</option><option value="EUR">EUR</option></select></label>
+                      <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">Observaciones<input type="text" value={association.notes || ""} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => a.id === association.id ? { ...a, notes: e.target.value } : a))} className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg font-normal" /></label>
+                    </div>
+                    <div className="flex flex-wrap gap-5 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(association.preferred)} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => ({ ...a, preferred: a.id === association.id ? e.target.checked : (e.target.checked ? false : a.preferred) })))} /> Proveedor preferido</label><label className="flex items-center gap-2"><input type="checkbox" checked={association.active} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => a.id === association.id ? { ...a, active: e.target.checked } : a))} /> Asociación activa</label></div>
+                  </section>
+                ))}
+              </div>
             <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
               <button type="button" onClick={() => setShowProductForm(false)} className="px-4 py-2 text-xs font-medium text-slate-600 border border-slate-300 rounded-lg">
                 Cancelar
