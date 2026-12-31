@@ -938,6 +938,17 @@ async function startServer() {
         userName: user.name,
       });
     }
+    if (!Array.isArray(cli.paymentHistory)) cli.paymentHistory = [];
+    cli.paymentHistory.unshift({
+      id: `client-payment-${Date.now()}-${randomBytes(5).toString('hex')}`,
+      date: nowIso,
+      amountUsd: roundOfficial(amountUsd, 2),
+      userId: user.id,
+      userName: user.name,
+      role: user.role === 'cashier' ? 'cashier' : 'admin',
+      origin: cashierRegister && cashierSession ? 'CAJA_EFECTIVO' : 'REGISTRO_ADMINISTRATIVO',
+      ...(cashierRegister && cashierSession ? { registerId: cashierRegister.id, sessionId: cashierSession.id } : {}),
+    });
     cli.balanceUsd = nextBalance;
     cli.balanceVes = roundOfficial(nextBalance * db.rates.bcvUsd, 2);
     saveDatabase(db);

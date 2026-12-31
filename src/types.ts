@@ -110,6 +110,19 @@ export interface Client {
   balanceUsd: number; // positive = receivable (debe), negative = credit in favor
   balanceVes: number;
   createdAt: string;
+  paymentHistory?: ClientPaymentRecord[];
+}
+
+export interface ClientPaymentRecord {
+  id: string;
+  date: string;
+  amountUsd: number;
+  userId: string;
+  userName: string;
+  role: 'admin' | 'cashier';
+  origin: 'CAJA_EFECTIVO' | 'REGISTRO_ADMINISTRATIVO';
+  registerId?: string;
+  sessionId?: string;
 }
 
 export type PaymentMethodCode =

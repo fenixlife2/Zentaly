@@ -150,6 +150,7 @@ export function PurchasesClientsModule({
   const [cliCreditLimit, setCliCreditLimit] = useState('500');
   const [abonoTarget, setAbonoTarget] = useState<Client | null>(null);
   const [abonoAmount, setAbonoAmount] = useState('');
+  const [historyTarget, setHistoryTarget] = useState<Client | null>(null);
 
   // Purchase module tabs
   const [purchaseTab, setPurchaseTab] = useState<'REGISTRO' | 'HISTORIAL'>('REGISTRO');
@@ -556,19 +557,25 @@ export function PurchasesClientsModule({
                       {formatBs(c.balanceUsd * rates.bcvUsd)}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      {c.balanceUsd > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAbonoTarget(c);
-                            setAbonoAmount(c.balanceUsd.toFixed(2));
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#1E293B] text-white rounded text-[11px] font-medium hover:bg-slate-800"
-                        >
-                          <DollarSign className="w-3 h-3" />
-                          <span>Registrar Abono</span>
+                      <div className="flex flex-col items-end gap-1.5">
+                        {c.balanceUsd > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAbonoTarget(c);
+                              setAbonoAmount(c.balanceUsd.toFixed(2));
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#1E293B] text-white rounded text-[11px] font-medium hover:bg-slate-800"
+                          >
+                            <DollarSign className="w-3 h-3" />
+                            <span>Registrar Abono</span>
+                          </button>
+                        )}
+                        <button type="button" onClick={() => setHistoryTarget(c)} className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-300 text-slate-700 rounded text-[11px] font-medium hover:bg-slate-100">
+                          <History className="w-3 h-3" />
+                          <span>Historial ({c.paymentHistory?.length || 0})</span>
                         </button>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -626,6 +633,40 @@ export function PurchasesClientsModule({
                 <button type="submit" className="px-4 py-2 bg-[#EA580C] text-white font-semibold rounded-lg">Guardar Cliente</button>
               </div>
             </form>
+          </div>
+        )}
+
+        {historyTarget && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col text-xs">
+              <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Historial de abonos — {historyTarget.name}</h3>
+                  <p className="text-slate-500 mt-0.5">Saldo actual: {formatUsd(historyTarget.balanceUsd)}</p>
+                </div>
+                <button type="button" onClick={() => setHistoryTarget(null)} className="text-slate-500 hover:text-slate-900"><X className="w-4 h-4" /></button>
+              </div>
+              <div className="overflow-auto p-4">
+                {!historyTarget.paymentHistory?.length ? (
+                  <p className="py-8 text-center text-slate-500">No hay abonos registrados en el historial. Los abonos anteriores a esta actualización no se reconstruyen.</p>
+                ) : (
+                  <table className="w-full text-left border-collapse">
+                    <thead><tr className="bg-slate-50 text-slate-500 uppercase"><th className="p-2">Fecha</th><th className="p-2 text-right">Monto USD</th><th className="p-2">Registrado por</th><th className="p-2">Origen / caja</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {historyTarget.paymentHistory.map((payment) => (
+                        <tr key={payment.id}>
+                          <td className="p-2 whitespace-nowrap">{new Date(payment.date).toLocaleString()}</td>
+                          <td className="p-2 text-right font-mono-num font-semibold">{formatUsd(payment.amountUsd)}</td>
+                          <td className="p-2">{payment.userName} <span className="text-slate-400">({payment.role === 'cashier' ? 'Cajero' : 'Administrador'})</span></td>
+                          <td className="p-2">{payment.origin === 'CAJA_EFECTIVO' ? `Efectivo · ${payment.registerId || 'Caja'}` : 'Registro administrativo · sin movimiento de caja'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+              <div className="px-4 py-3 border-t border-slate-200 flex justify-end"><button type="button" onClick={() => setHistoryTarget(null)} className="px-3 py-1.5 border border-slate-300 rounded-lg">Cerrar</button></div>
+            </div>
           </div>
         )}
 
