@@ -24,7 +24,7 @@ import {
 } from './src/utils/printerCatalog.ts';
 import { roundOfficial } from './src/utils/formatters.ts';
 import { areInventoryBalancesValid } from './src/utils/inventoryValidation.ts';
-import { findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from './src/utils/productSuppliers.ts';
+import { findDuplicateSupplierBarcode, findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from './src/utils/productSuppliers.ts';
 import { applyCashMovement, reconcileClosedSessionAfterOfflineCash } from './src/utils/cashReconciliation.ts';
 import {
   calculatePaymentUsdEquivalent,
@@ -1304,6 +1304,15 @@ async function startServer() {
     );
     if (duplicateSupplierCode) {
       res.status(409).json({ error: 'El código ' + duplicateSupplierCode + ' ya está asociado a otro producto para este proveedor.' });
+      return;
+    }
+    const duplicateSupplierBarcode = findDuplicateSupplierBarcode(
+      db.products,
+      existingIdx >= 0 ? db.products[existingIdx].id : undefined,
+      effectiveSupplierAssociations,
+    );
+    if (duplicateSupplierBarcode) {
+      res.status(409).json({ error: 'El código de barras ' + duplicateSupplierBarcode + ' ya está asociado a otro producto para este proveedor.' });
       return;
     }
     if (existingIdx >= 0) {
