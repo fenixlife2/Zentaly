@@ -1234,6 +1234,10 @@ async function startServer() {
       res.status(400).json({ error: 'Los precios y existencias deben ser números válidos no negativos.' });
       return;
     }
+    if ((input.stockFiscal ?? 0) > 1000000000 || (input.stockNoFiscal ?? 0) > 1000000000) {
+      res.status(400).json({ error: 'Las existencias iniciales no pueden superar el límite máximo permitido.' });
+      return;
+    }
     if (!['general_16', 'reduced_8', 'exempt_0'].includes(String(input.taxType))) {
       res.status(400).json({ error: 'Tipo de impuesto inválido.' });
       return;
@@ -1349,6 +1353,26 @@ async function startServer() {
         : inventoryBucket === 'fiscal' ? prod.stockFiscal : prod.stockNoFiscal;
     if (movementType !== 'AJUSTE_ENTRADA' && sourceStock < qty) {
       res.status(409).json({ error: 'Inventario insuficiente para completar el movimiento.' });
+      return;
+    }
+    const projectedFiscal = movementType === 'TRASLADO_A_FISCAL'
+      ? prod.stockFiscal + qty
+      : movementType === 'TRASLADO_A_NO_FISCAL'
+        ? prod.stockFiscal - qty
+        : inventoryBucket === 'fiscal'
+          ? movementType === 'AJUSTE_ENTRADA' ? prod.stockFiscal + qty : prod.stockFiscal - qty
+          : prod.stockFiscal;
+    const projectedNoFiscal = movementType === 'TRASLADO_A_FISCAL'
+      ? prod.stockNoFiscal - qty
+      : movementType === 'TRASLADO_A_NO_FISCAL'
+        ? prod.stockNoFiscal + qty
+        : inventoryBucket === 'no_fiscal'
+          ? movementType === 'AJUSTE_ENTRADA' ? prod.stockNoFiscal + qty : prod.stockNoFiscal - qty
+          : prod.stockNoFiscal;
+    if (![projectedFiscal, projectedNoFiscal].every((balance) =>
+      Number.isFinite(balance) && balance >= 0 && balance <= 1000000000
+    )) {
+      res.status(409).json({ error: 'El movimiento excede el límite permitido o produciría un saldo de inventario inválido.' });
       return;
     }
     const nowIso = new Date().toISOString();
