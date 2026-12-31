@@ -23,6 +23,7 @@ import {
 } from './src/utils/printerCatalog.ts';
 import { roundOfficial } from './src/utils/formatters.ts';
 import { areInventoryBalancesValid } from './src/utils/inventoryValidation.ts';
+import { normalizeProductSupplierAssociations } from './src/utils/productSuppliers.ts';
 import { applyCashMovement, reconcileClosedSessionAfterOfflineCash } from './src/utils/cashReconciliation.ts';
 import {
   calculatePaymentUsdEquivalent,
@@ -52,6 +53,36 @@ function saveDatabase(data: AppBootstrapData) {
 }
 
 let db: AppBootstrapData = loadDatabaseFromSqlite();
+
+// Add newly shipped built-in rubro fields without replacing user-defined templates,
+// existing field settings, products, or operational records.
+let rubroTemplatesChanged = false;
+for (const defaultRubro of createInitialSeedData().rubros) {
+  const existingRubro = db.rubros.find((rubro) => rubro.id === defaultRubro.id);
+  if (!existingRubro) {
+    db.rubros.push(structuredClone(defaultRubro));
+    rubroTemplatesChanged = true;
+    continue;
+  }
+  const mergedCategories = Array.from(new Set([...(existingRubro.categories || []), ...defaultRubro.categories]));
+  if (mergedCategories.length !== (existingRubro.categories || []).length) {
+    existingRubro.categories = mergedCategories;
+    rubroTemplatesChanged = true;
+  }
+  const existingFields = existingRubro.fields || [];
+  for (const defaultField of defaultRubro.fields) {
+    const currentField = existingFields.find((field) => field.key === defaultField.key);
+    if (!currentField) {
+      existingFields.push(structuredClone(defaultField));
+      rubroTemplatesChanged = true;
+    } else if (defaultField.categories && !currentField.categories) {
+      currentField.categories = [...defaultField.categories];
+      rubroTemplatesChanged = true;
+    }
+  }
+  existingRubro.fields = existingFields;
+}
+if (rubroTemplatesChanged) saveDatabase(db);
 
 // Backward-compatible, in-memory normalization for SQLite records created before
 // the additional payment methods existed. Existing amounts are preserved; only
@@ -1251,6 +1282,16 @@ async function startServer() {
       return;
     }
 
+    let supplierAssociations: Product['supplierAssociations'];
+    if (input.supplierAssociations !== undefined) {
+      try {
+        supplierAssociations = normalizeProductSupplierAssociations(input.supplierAssociations);
+      } catch (error) {
+        res.status(400).json({ error: error instanceof Error ? error.message : 'Asociaciones de proveedores inválidas.' });
+        return;
+      }
+    }
+
     const nowIso = new Date().toISOString();
     const existingIdx = typeof input.id === 'string' ? db.products.findIndex((item) => item.id === input.id) : -1;
     if (existingIdx >= 0) {
@@ -1270,7 +1311,8 @@ async function startServer() {
         packUnitLabel: input.packUnitLabel, packFactor: input.packFactor,
         unitOptions: input.unitOptions, costUsd: input.costUsd!, priceUsd: input.priceUsd!,
         taxType: input.taxType!, minStock: input.minStock!, rubroId: input.rubroId!.trim(),
-        customAttributes: input.customAttributes || {}, updatedAt: nowIso,
+        customAttributes: input.customAttributes || {},
+        supplierAssociations: supplierAssociations ?? current.supplierAssociations ?? [], updatedAt: nowIso,
       };
       db.products[existingIdx] = updated;
       saveDatabase(db);
@@ -1285,7 +1327,7 @@ async function startServer() {
       unitOptions: input.unitOptions, costUsd: input.costUsd!, priceUsd: input.priceUsd!,
       taxType: input.taxType!, stockFiscal: input.stockFiscal!, stockNoFiscal: input.stockNoFiscal!,
       minStock: input.minStock!, rubroId: input.rubroId!.trim(),
-      customAttributes: input.customAttributes || {}, active: true, updatedAt: nowIso,
+      customAttributes: input.customAttributes || {}, supplierAssociations: supplierAssociations ?? [], active: true, updatedAt: nowIso,
     };
     if (db.products.some((product) => product.id === created.id || product.sku === created.sku || product.barcode === created.barcode)) {
       res.status(409).json({ error: 'Ya existe un producto con ese identificador, SKU o código de barras.' });
