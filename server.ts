@@ -23,7 +23,7 @@ import {
   parseFiscalSerialFromBytes,
 } from './src/utils/printerCatalog.ts';
 import { roundOfficial } from './src/utils/formatters.ts';
-import { areInventoryBalancesValid } from './src/utils/inventoryValidation.ts';
+import { areInventoryBalancesValid, getRestoredInventoryBalance } from './src/utils/inventoryValidation.ts';
 import { withRollbackSnapshot } from './src/utils/transaction.ts';
 import { findDuplicateSupplierBarcode, findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from './src/utils/productSuppliers.ts';
 import { findDuplicatePurchaseDocument } from './src/utils/purchaseValidation.ts';
@@ -715,6 +715,22 @@ async function startServer() {
       return;
     }
     const isQuote = sale.documentKind === 'COTIZACION';
+    // Validate cumulative restoration per product before changing sale, stock, client, or Kardex.
+    if (!isQuote && sale.status === 'COMPLETADA') {
+      const restoreQuantities = new Map<string, number[]>();
+      for (const item of sale.items) {
+        const quantities = restoreQuantities.get(item.productId) || [];
+        quantities.push(item.baseQuantity);
+        restoreQuantities.set(item.productId, quantities);
+      }
+      for (const [productId, quantities] of restoreQuantities) {
+        const product = db.products.find((candidate) => candidate.id === productId);
+        const balance = product && (sale.isFiscal ? product.stockFiscal : product.stockNoFiscal);
+        if (!product || getRestoredInventoryBalance(balance as number, quantities) === undefined) {
+          throw Object.assign(new Error('No se puede anular: la restitución acumulada dejaría las existencias fuera del rango permitido. Revise el inventario antes de continuar.'), { statusCode: 409 });
+        }
+      }
+    }
     // Only completed sales deducted stock. Suspended documents and quotations must never restore it.
     const productsToRestore = isQuote || sale.status !== 'COMPLETADA' ? [] : sale.items.map((item) => {
       const product = db.products.find((candidate) => candidate.id === item.productId);
