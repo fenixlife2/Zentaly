@@ -278,6 +278,22 @@ export function saveDatabaseToSqlite(data: AppBootstrapData): void {
   }
 }
 
+export function saveRubroTemplatesToSqlite(rubros: AppBootstrapData['rubros']): void {
+  const db = getDb();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.exec('DELETE FROM rubros');
+    const stmt = db.prepare('INSERT INTO rubros (id, name, sort_order, data_json) VALUES (?, ?, ?, ?)');
+    for (const [index, rubro] of (rubros || []).entries()) {
+      stmt.run(rubro.id, rubro.name, index, JSON.stringify(rubro));
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 export function loadDatabaseFromSqlite(): AppBootstrapData {
   const db = getDb();
   const settingsRow = db.prepare('SELECT value_json FROM app_meta WHERE key = ?').get('settings') as { value_json: string } | undefined;
