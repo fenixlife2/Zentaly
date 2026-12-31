@@ -23,7 +23,7 @@ import {
 } from './src/utils/printerCatalog.ts';
 import { roundOfficial } from './src/utils/formatters.ts';
 import { areInventoryBalancesValid } from './src/utils/inventoryValidation.ts';
-import { normalizeProductSupplierAssociations } from './src/utils/productSuppliers.ts';
+import { findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from './src/utils/productSuppliers.ts';
 import { applyCashMovement, reconcileClosedSessionAfterOfflineCash } from './src/utils/cashReconciliation.ts';
 import {
   calculatePaymentUsdEquivalent,
@@ -1294,6 +1294,17 @@ async function startServer() {
 
     const nowIso = new Date().toISOString();
     const existingIdx = typeof input.id === 'string' ? db.products.findIndex((item) => item.id === input.id) : -1;
+    const effectiveSupplierAssociations = supplierAssociations ??
+      (existingIdx >= 0 ? db.products[existingIdx].supplierAssociations || [] : []);
+    const duplicateSupplierCode = findDuplicateSupplierProductCode(
+      db.products,
+      existingIdx >= 0 ? db.products[existingIdx].id : undefined,
+      effectiveSupplierAssociations,
+    );
+    if (duplicateSupplierCode) {
+      res.status(409).json({ error: 'El código ' + duplicateSupplierCode + ' ya está asociado a otro producto para este proveedor.' });
+      return;
+    }
     if (existingIdx >= 0) {
       const current = db.products[existingIdx];
       const duplicate = db.products.some((product, index) =>
