@@ -80,6 +80,7 @@ export interface Product {
   rubroId: string;
   customAttributes: Record<string, string | number | boolean>;
   supplierAssociations?: ProductSupplierAssociation[];
+  supplierSearchCodes?: string[]; // minimized lookup-only references exposed to cashier POS
   active: boolean;
   updatedAt: string;
 }
