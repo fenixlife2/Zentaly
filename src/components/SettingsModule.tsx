@@ -208,6 +208,7 @@ export function SettingsModule({
 
   const handleSelectRubro = async (rubroId: string) => {
     setSelectedRubroId(rubroId);
+    setNewFieldCategory('ALL');
     await onUpdateRubroSettings({ activeRubroId: rubroId });
   };
 
