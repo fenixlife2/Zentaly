@@ -49,7 +49,7 @@ export interface ProductSupplierAssociation {
   supplierBarcode?: string;
   catalogReference?: string;
   brand?: string;
-  costUsd?: number;
+  referenceCost?: number;
   currency?: 'USD' | 'VES' | 'EUR';
   purchaseUnit?: string;
   minimumPurchaseQuantity?: number;
