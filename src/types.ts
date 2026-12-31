@@ -27,6 +27,7 @@ export interface RubroDynamicField {
   required: boolean;
   placeholder?: string;
   options?: string[]; // for 'select'
+  categories?: string[]; // when set, show the field only for these product categories
 }
 
 export interface RubroTemplate {
@@ -39,6 +40,26 @@ export interface RubroTemplate {
 }
 
 export type TaxRateType = 'general_16' | 'reduced_8' | 'exempt_0';
+
+export interface ProductSupplierAssociation {
+  id: string;
+  supplierName: string;
+  supplierRif?: string;
+  supplierProductCode: string;
+  supplierBarcode?: string;
+  catalogReference?: string;
+  brand?: string;
+  referenceCost?: number;
+  currency?: 'USD' | 'VES' | 'EUR';
+  purchaseUnit?: string;
+  minimumPurchaseQuantity?: number;
+  leadTimeDays?: number;
+  lastPurchaseCostUsd?: number;
+  lastUpdatedAt?: string;
+  preferred?: boolean;
+  active: boolean;
+  notes?: string;
+}
 
 export interface Product {
   id: string;
@@ -58,6 +79,7 @@ export interface Product {
   minStock: number;
   rubroId: string;
   customAttributes: Record<string, string | number | boolean>;
+  supplierAssociations?: ProductSupplierAssociation[];
   active: boolean;
   updatedAt: string;
 }
@@ -264,6 +286,8 @@ export interface PurchaseRecord {
     quantity: number;
     unitCostUsd: number;
     taxType: TaxRateType;
+    supplierProductCode?: string;
+    supplierAssociationId?: string;
   }[];
   createdBy: string;
 }

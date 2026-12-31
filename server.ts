@@ -12,6 +12,7 @@ import {
   getSqliteDatabaseInfo,
   loadDatabaseFromSqlite,
   saveDatabaseToSqlite,
+  saveRubroTemplatesToSqlite,
   SQLITE_DB_PATH,
 } from './server/sqliteDb.ts';
 import {
@@ -23,6 +24,7 @@ import {
 } from './src/utils/printerCatalog.ts';
 import { roundOfficial } from './src/utils/formatters.ts';
 import { areInventoryBalancesValid } from './src/utils/inventoryValidation.ts';
+import { findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from './src/utils/productSuppliers.ts';
 import { applyCashMovement, reconcileClosedSessionAfterOfflineCash } from './src/utils/cashReconciliation.ts';
 import {
   calculatePaymentUsdEquivalent,
@@ -52,6 +54,36 @@ function saveDatabase(data: AppBootstrapData) {
 }
 
 let db: AppBootstrapData = loadDatabaseFromSqlite();
+
+// Add newly shipped built-in rubro fields without replacing user-defined templates,
+// existing field settings, products, or operational records.
+let rubroTemplatesChanged = false;
+for (const defaultRubro of createInitialSeedData().rubros) {
+  const existingRubro = db.rubros.find((rubro) => rubro.id === defaultRubro.id);
+  if (!existingRubro) {
+    db.rubros.push(structuredClone(defaultRubro));
+    rubroTemplatesChanged = true;
+    continue;
+  }
+  const mergedCategories = Array.from(new Set([...(existingRubro.categories || []), ...defaultRubro.categories]));
+  if (mergedCategories.length !== (existingRubro.categories || []).length) {
+    existingRubro.categories = mergedCategories;
+    rubroTemplatesChanged = true;
+  }
+  const existingFields = existingRubro.fields || [];
+  for (const defaultField of defaultRubro.fields) {
+    const currentField = existingFields.find((field) => field.key === defaultField.key);
+    if (!currentField) {
+      existingFields.push(structuredClone(defaultField));
+      rubroTemplatesChanged = true;
+    } else if (defaultField.categories && !currentField.categories) {
+      currentField.categories = [...defaultField.categories];
+      rubroTemplatesChanged = true;
+    }
+  }
+  existingRubro.fields = existingFields;
+}
+if (rubroTemplatesChanged) saveRubroTemplatesToSqlite(db.rubros);
 
 // Backward-compatible, in-memory normalization for SQLite records created before
 // the additional payment methods existed. Existing amounts are preserved; only
@@ -1251,8 +1283,29 @@ async function startServer() {
       return;
     }
 
+    let supplierAssociations: Product['supplierAssociations'];
+    if (input.supplierAssociations !== undefined) {
+      try {
+        supplierAssociations = normalizeProductSupplierAssociations(input.supplierAssociations);
+      } catch (error) {
+        res.status(400).json({ error: error instanceof Error ? error.message : 'Asociaciones de proveedores inválidas.' });
+        return;
+      }
+    }
+
     const nowIso = new Date().toISOString();
     const existingIdx = typeof input.id === 'string' ? db.products.findIndex((item) => item.id === input.id) : -1;
+    const effectiveSupplierAssociations = supplierAssociations ??
+      (existingIdx >= 0 ? db.products[existingIdx].supplierAssociations || [] : []);
+    const duplicateSupplierCode = findDuplicateSupplierProductCode(
+      db.products,
+      existingIdx >= 0 ? db.products[existingIdx].id : undefined,
+      effectiveSupplierAssociations,
+    );
+    if (duplicateSupplierCode) {
+      res.status(409).json({ error: 'El código ' + duplicateSupplierCode + ' ya está asociado a otro producto para este proveedor.' });
+      return;
+    }
     if (existingIdx >= 0) {
       const current = db.products[existingIdx];
       const duplicate = db.products.some((product, index) =>
@@ -1270,7 +1323,8 @@ async function startServer() {
         packUnitLabel: input.packUnitLabel, packFactor: input.packFactor,
         unitOptions: input.unitOptions, costUsd: input.costUsd!, priceUsd: input.priceUsd!,
         taxType: input.taxType!, minStock: input.minStock!, rubroId: input.rubroId!.trim(),
-        customAttributes: input.customAttributes || {}, updatedAt: nowIso,
+        customAttributes: input.customAttributes || {},
+        supplierAssociations: supplierAssociations ?? current.supplierAssociations ?? [], updatedAt: nowIso,
       };
       db.products[existingIdx] = updated;
       saveDatabase(db);
@@ -1285,7 +1339,7 @@ async function startServer() {
       unitOptions: input.unitOptions, costUsd: input.costUsd!, priceUsd: input.priceUsd!,
       taxType: input.taxType!, stockFiscal: input.stockFiscal!, stockNoFiscal: input.stockNoFiscal!,
       minStock: input.minStock!, rubroId: input.rubroId!.trim(),
-      customAttributes: input.customAttributes || {}, active: true, updatedAt: nowIso,
+      customAttributes: input.customAttributes || {}, supplierAssociations: supplierAssociations ?? [], active: true, updatedAt: nowIso,
     };
     if (db.products.some((product) => product.id === created.id || product.sku === created.sku || product.barcode === created.barcode)) {
       res.status(409).json({ error: 'Ya existe un producto con ese identificador, SKU o código de barras.' });
@@ -1539,6 +1593,25 @@ async function startServer() {
         res.status(400).json({ error: 'Uno de los productos no existe o está inactivo: ' + rawItem.productId });
         return;
       }
+      if (rawItem.supplierProductCode !== undefined || rawItem.supplierAssociationId !== undefined) {
+        if (typeof rawItem.supplierProductCode !== 'string' || !rawItem.supplierProductCode.trim() ||
+            typeof rawItem.supplierAssociationId !== 'string' || !rawItem.supplierAssociationId.trim()) {
+          res.status(400).json({ error: 'La referencia del proveedor debe incluir su asociación y código.' });
+          return;
+        }
+        const association = (product.supplierAssociations || []).find((item) =>
+          item.id === rawItem.supplierAssociationId && item.active
+        );
+        const supplierMatches = association && (
+          association.supplierRif
+            ? association.supplierRif.trim().toUpperCase() === String(input.supplierRif).trim().toUpperCase()
+            : association.supplierName.trim().toLowerCase() === String(input.supplierName).trim().toLowerCase()
+        );
+        if (!association || !supplierMatches || association.supplierProductCode !== rawItem.supplierProductCode.trim()) {
+          res.status(409).json({ error: 'La referencia seleccionada no corresponde al proveedor asociado a este producto.' });
+          return;
+        }
+      }
       if (!areInventoryBalancesValid(product.stockFiscal, product.stockNoFiscal)) {
         res.status(409).json({ error: 'No se puede registrar la compra: las existencias actuales del producto contienen un saldo inválido. Corrija el inventario antes de continuar.' });
         return;
@@ -1561,6 +1634,7 @@ async function startServer() {
       items: resolvedItems.map(({ item, product }) => ({
         productId: product.id, sku: product.sku, name: product.name,
         quantity: item.quantity, unitCostUsd: item.unitCostUsd, taxType: item.taxType,
+        supplierProductCode: item.supplierProductCode, supplierAssociationId: item.supplierAssociationId,
       })),
     };
     const kardexEntries: KardexMovement[] = [];
@@ -1570,6 +1644,15 @@ async function startServer() {
       if (input.isFiscal) product.stockFiscal = newBal;
       else product.stockNoFiscal = newBal;
       product.costUsd = item.unitCostUsd;
+      if (item.supplierAssociationId) {
+        const supplierAssociation = (product.supplierAssociations || []).find((association) =>
+          association.id === item.supplierAssociationId
+        );
+        if (supplierAssociation) {
+          supplierAssociation.lastPurchaseCostUsd = item.unitCostUsd;
+          supplierAssociation.lastUpdatedAt = nowIso;
+        }
+      }
       product.updatedAt = nowIso;
       kardexEntries.push({
         id: `kdx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
