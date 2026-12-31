@@ -27,6 +27,7 @@ import { areInventoryBalancesValid } from './src/utils/inventoryValidation.ts';
 import { withRollbackSnapshot } from './src/utils/transaction.ts';
 import { findDuplicateSupplierBarcode, findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from './src/utils/productSuppliers.ts';
 import { findDuplicatePurchaseDocument } from './src/utils/purchaseValidation.ts';
+import { isAllowedNewSaleStatus } from './src/utils/saleValidation.ts';
 import { applyCashMovement, reconcileClosedSessionAfterOfflineCash } from './src/utils/cashReconciliation.ts';
 import {
   calculatePaymentUsdEquivalent,
@@ -147,6 +148,9 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   if (!saleInput || typeof saleInput !== 'object' ||
       !Array.isArray(saleInput.items) || saleInput.items.length === 0) {
     throw Object.assign(new Error('La venta debe contener al menos un producto.'), { statusCode: 400 });
+  }
+  if (!isAllowedNewSaleStatus(saleInput.status)) {
+    throw Object.assign(new Error('El estado de una nueva venta debe ser COMPLETADA. Las anulaciones deben realizarse desde el proceso administrativo correspondiente.'), { statusCode: 400 });
   }
   if (saleInput.offlineCreated) {
     const offlineTimestamp = typeof saleInput.date === 'string' ? Date.parse(saleInput.date) : NaN;
