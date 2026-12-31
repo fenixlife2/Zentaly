@@ -262,6 +262,17 @@ export function PurchasesClientsModule({
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }, [purchases]);
 
+  const selectedSupplierAssociation = useMemo(() => {
+    const product = products.find((item) => item.id === purProductId);
+    const cleanRif = supRif.trim().toUpperCase();
+    const cleanName = supName.trim().toLowerCase();
+    return (product?.supplierAssociations || []).find((association) => {
+      if (!association.active) return false;
+      if (association.supplierRif && cleanRif) return association.supplierRif.trim().toUpperCase() === cleanRif;
+      return Boolean(cleanName && association.supplierName.trim().toLowerCase() === cleanName);
+    });
+  }, [products, purProductId, supRif, supName]);
+
   // Filtered purchases for History tab
   const filteredHistory = useMemo(() => {
     const todayStr = getTodayDateInput();
@@ -481,6 +492,8 @@ export function PurchasesClientsModule({
             name: prod.name,
             quantity: qtyNum,
             unitCostUsd: costNum,
+            supplierProductCode: selectedSupplierAssociation?.supplierProductCode,
+            supplierAssociationId: selectedSupplierAssociation?.id,
             taxType:
               ivaRatePercent === 0
                 ? 'exempt_0'
@@ -1235,6 +1248,16 @@ export function PurchasesClientsModule({
                     ))}
                   </select>
                 </div>
+                {selectedSupplierAssociation ? (
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                    <strong>Referencia del proveedor:</strong> {selectedSupplierAssociation.supplierProductCode}
+                    {selectedSupplierAssociation.supplierBarcode ? ' · Código de barras: ' + selectedSupplierAssociation.supplierBarcode : ''}
+                    {selectedSupplierAssociation.catalogReference ? ' · Catálogo: ' + selectedSupplierAssociation.catalogReference : ''}
+                    {typeof selectedSupplierAssociation.lastPurchaseCostUsd === 'number' ? ' · Último costo USD: ' + formatUsd(selectedSupplierAssociation.lastPurchaseCostUsd) : ''}
+                  </div>
+                ) : supName.trim() || supRif.trim() ? (
+                  <p className="text-xs text-amber-700">Este producto no tiene una asociación activa para el proveedor indicado. Puede registrarla en Inventario → Editar producto → Proveedores Asociados al producto.</p>
+                ) : null}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">Cantidad</label>
