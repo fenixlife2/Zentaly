@@ -22,6 +22,7 @@ import {
   parseFiscalSerialFromBytes,
 } from './src/utils/printerCatalog.ts';
 import { roundOfficial } from './src/utils/formatters.ts';
+import { areInventoryBalancesValid } from './src/utils/inventoryValidation.ts';
 import { applyCashMovement, reconcileClosedSessionAfterOfflineCash } from './src/utils/cashReconciliation.ts';
 import {
   calculatePaymentUsdEquivalent,
@@ -1324,6 +1325,10 @@ async function startServer() {
     const prod = db.products.find((p) => p.id === productId);
     if (!prod) {
       res.status(404).json({ error: 'Producto no encontrado.' });
+      return;
+    }
+    if (!areInventoryBalancesValid(prod.stockFiscal, prod.stockNoFiscal)) {
+      res.status(409).json({ error: 'No se puede mover inventario: las existencias actuales contienen un saldo inválido. Corrija el inventario antes de continuar.' });
       return;
     }
 
