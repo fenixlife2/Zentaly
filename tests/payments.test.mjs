@@ -138,7 +138,7 @@ test('valida la restitución acumulada de inventario al anular una venta', async
   const { getRestoredInventoryBalance } = await import('../src/utils/inventoryValidation.ts');
   assert.equal(getRestoredInventoryBalance(10, [2, 3]), 15);
   assert.equal(getRestoredInventoryBalance(999999999, [0.5, 0.5]), 1000000000);
-  assert.equal(getRestoredInventoryBalance(999999999.5, [0.25, 0.25]), undefined);
+  assert.equal(getRestoredInventoryBalance(999999999.5, [0.5001, 0.5001]), undefined);
   assert.equal(getRestoredInventoryBalance(-1, [1]), undefined);
   assert.equal(getRestoredInventoryBalance(10, [1, Number.NaN]), undefined);
   assert.equal(getRestoredInventoryBalance(Number.POSITIVE_INFINITY, [1]), undefined);
