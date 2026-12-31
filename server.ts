@@ -1515,10 +1515,14 @@ async function startServer() {
         res.status(400).json({ error: 'Uno de los productos no existe o está inactivo: ' + rawItem.productId });
         return;
       }
+      if (!areInventoryBalancesValid(product.stockFiscal, product.stockNoFiscal)) {
+        res.status(409).json({ error: 'No se puede registrar la compra: las existencias actuales del producto contienen un saldo inválido. Corrija el inventario antes de continuar.' });
+        return;
+      }
       const projected = (input.isFiscal ? product.stockFiscal : product.stockNoFiscal) +
         resolvedItems.filter((entry) => entry.product.id === product.id).reduce((sum, entry) => sum + entry.item.quantity, 0) +
         rawItem.quantity;
-      if (!Number.isFinite(projected) || projected > 1000000000) {
+      if (!Number.isFinite(projected) || projected < 0 || projected > 1000000000) {
         res.status(400).json({ error: 'La cantidad acumulada supera el límite permitido para ' + product.name + '.' });
         return;
       }
