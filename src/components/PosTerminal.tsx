@@ -301,11 +301,7 @@ export function PosTerminal({
           p.barcode.toLowerCase().includes(q) ||
           p.name.toLowerCase().includes(q) ||
           p.category.toLowerCase().includes(q) ||
-          (p.supplierAssociations || []).some((association) =>
-            association.active && (association.supplierProductCode.toLowerCase().includes(q) ||
-              (association.supplierBarcode || '').toLowerCase().includes(q) ||
-              (association.catalogReference || '').toLowerCase().includes(q))
-          ),
+          (p.supplierSearchCodes || []).some((code) => code.toLowerCase().includes(q)),
       )
       .slice(0, 10);
   }, [searchQuery, products]);
