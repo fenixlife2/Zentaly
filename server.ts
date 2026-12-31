@@ -12,6 +12,7 @@ import {
   getSqliteDatabaseInfo,
   loadDatabaseFromSqlite,
   saveDatabaseToSqlite,
+  saveRubroTemplatesToSqlite,
   SQLITE_DB_PATH,
 } from './server/sqliteDb.ts';
 import {
@@ -82,7 +83,7 @@ for (const defaultRubro of createInitialSeedData().rubros) {
   }
   existingRubro.fields = existingFields;
 }
-if (rubroTemplatesChanged) saveDatabase(db);
+if (rubroTemplatesChanged) saveRubroTemplatesToSqlite(db.rubros);
 
 // Backward-compatible, in-memory normalization for SQLite records created before
 // the additional payment methods existed. Existing amounts are preserved; only
