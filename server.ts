@@ -608,7 +608,17 @@ async function startServer() {
         registers: db.registers,
         sessions: db.sessions.filter((s) => !ownRegisterId || s.registerId === ownRegisterId),
         users: safeUsers.filter((u) => u.id === user.id),
-        products: db.products.filter((p) => p.active),
+        products: db.products.filter((p) => p.active).map((product) => ({
+          ...product,
+          supplierAssociations: undefined,
+          supplierSearchCodes: (product.supplierAssociations || [])
+            .filter((association) => association.active)
+            .flatMap((association) => [
+              association.supplierProductCode,
+              association.supplierBarcode,
+              association.catalogReference,
+            ].filter((value): value is string => Boolean(value && value.trim()))),
+        })),
         clients: db.clients,
         sales: db.sales.filter((s) => s.cashierId === user.id || s.registerId === ownRegisterId).slice(0, 60),
         purchases: [],
