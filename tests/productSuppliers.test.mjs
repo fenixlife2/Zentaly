@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeProductSupplierAssociations } from '../src/utils/productSuppliers.ts';
+import { findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from '../src/utils/productSuppliers.ts';
 
 const supplier = (overrides = {}) => ({
   id: 'association-1',
@@ -47,4 +47,21 @@ test('normaliza campos opcionales y acepta una lista vacía para productos hist�
   const result = normalizeProductSupplierAssociations([supplier({ supplierName: '  Distribuidora A  ', supplierProductCode: ' REP-1 ' })]);
   assert.equal(result[0].supplierName, 'Distribuidora A');
   assert.equal(result[0].supplierProductCode, 'REP-1');
+});
+
+test('evita códigos de proveedor duplicados en productos internos diferentes', () => {
+  const existing = {
+    id: 'product-1',
+    supplierAssociations: [supplier({ supplierProductCode: 'REP-100' })],
+  };
+  const duplicate = findDuplicateSupplierProductCode(
+    [existing],
+    undefined,
+    [supplier({ id: 'new-association', supplierProductCode: 'rep-100' })],
+  );
+  assert.equal(duplicate, 'rep-100');
+  assert.equal(findDuplicateSupplierProductCode([existing], 'product-1', [supplier()]), undefined);
+  assert.equal(findDuplicateSupplierProductCode([existing], undefined, [
+    supplier({ supplierName: 'Otro proveedor', supplierRif: 'J-999', supplierProductCode: 'REP-100' }),
+  ]), undefined);
 });
