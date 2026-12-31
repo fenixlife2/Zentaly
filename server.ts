@@ -1581,6 +1581,25 @@ async function startServer() {
         res.status(400).json({ error: 'Uno de los productos no existe o está inactivo: ' + rawItem.productId });
         return;
       }
+      if (rawItem.supplierProductCode !== undefined || rawItem.supplierAssociationId !== undefined) {
+        if (typeof rawItem.supplierProductCode !== 'string' || !rawItem.supplierProductCode.trim() ||
+            typeof rawItem.supplierAssociationId !== 'string' || !rawItem.supplierAssociationId.trim()) {
+          res.status(400).json({ error: 'La referencia del proveedor debe incluir su asociación y código.' });
+          return;
+        }
+        const association = (product.supplierAssociations || []).find((item) =>
+          item.id === rawItem.supplierAssociationId && item.active
+        );
+        const supplierMatches = association && (
+          association.supplierRif
+            ? association.supplierRif.trim().toUpperCase() === String(input.supplierRif).trim().toUpperCase()
+            : association.supplierName.trim().toLowerCase() === String(input.supplierName).trim().toLowerCase()
+        );
+        if (!association || !supplierMatches || association.supplierProductCode !== rawItem.supplierProductCode.trim()) {
+          res.status(409).json({ error: 'La referencia seleccionada no corresponde al proveedor asociado a este producto.' });
+          return;
+        }
+      }
       if (!areInventoryBalancesValid(product.stockFiscal, product.stockNoFiscal)) {
         res.status(409).json({ error: 'No se puede registrar la compra: las existencias actuales del producto contienen un saldo inválido. Corrija el inventario antes de continuar.' });
         return;
@@ -1603,6 +1622,7 @@ async function startServer() {
       items: resolvedItems.map(({ item, product }) => ({
         productId: product.id, sku: product.sku, name: product.name,
         quantity: item.quantity, unitCostUsd: item.unitCostUsd, taxType: item.taxType,
+        supplierProductCode: item.supplierProductCode, supplierAssociationId: item.supplierAssociationId,
       })),
     };
     const kardexEntries: KardexMovement[] = [];
@@ -1612,6 +1632,15 @@ async function startServer() {
       if (input.isFiscal) product.stockFiscal = newBal;
       else product.stockNoFiscal = newBal;
       product.costUsd = item.unitCostUsd;
+      if (item.supplierAssociationId) {
+        const supplierAssociation = (product.supplierAssociations || []).find((association) =>
+          association.id === item.supplierAssociationId
+        );
+        if (supplierAssociation) {
+          supplierAssociation.lastPurchaseCostUsd = item.unitCostUsd;
+          supplierAssociation.lastUpdatedAt = nowIso;
+        }
+      }
       product.updatedAt = nowIso;
       kardexEntries.push({
         id: `kdx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
