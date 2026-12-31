@@ -754,7 +754,7 @@ export function InventoryModule({
                         {field.type === 'select' ? (
                           <select
                             required={field.required}
-                            value={String(val || '')}
+                            value={String(val ?? '')}
                             onChange={(e) => setCustomAttrs({ ...customAttrs, [field.key]: e.target.value })}
                             className="w-full px-3 py-2 border border-slate-300 rounded-lg"
                           >
@@ -823,7 +823,7 @@ export function InventoryModule({
                       <label className="block text-xs font-semibold text-slate-700">Moneda del costo<select value={association.currency || "USD"} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => a.id === association.id ? { ...a, currency: e.target.value as ProductSupplierAssociation["currency"] } : a))} className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg font-normal"><option value="USD">USD</option><option value="VES">Bolívares</option><option value="EUR">EUR</option></select></label>
                       <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">Observaciones<input type="text" value={association.notes || ""} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => a.id === association.id ? { ...a, notes: e.target.value } : a))} className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg font-normal" /></label>
                     </div>
-                    <div className="flex flex-wrap gap-5 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(association.preferred)} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => ({ ...a, preferred: a.id === association.id ? e.target.checked : (e.target.checked ? false : a.preferred) })))} /> Proveedor preferido</label><label className="flex items-center gap-2"><input type="checkbox" checked={association.active} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => a.id === association.id ? { ...a, active: e.target.checked } : a))} /> Asociación activa</label></div>
+                    <div className="flex flex-wrap gap-5 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(association.preferred)} disabled={!association.active} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => ({ ...a, preferred: a.id === association.id ? e.target.checked : (e.target.checked ? false : a.preferred) })))} /> Proveedor preferido</label><label className="flex items-center gap-2"><input type="checkbox" checked={association.active} onChange={(e) => setSupplierAssociations((prev) => prev.map((a) => a.id === association.id ? { ...a, active: e.target.checked, preferred: e.target.checked ? a.preferred : false } : a))} /> Asociación activa</label></div>
                   </section>
                 ))}
               </div>

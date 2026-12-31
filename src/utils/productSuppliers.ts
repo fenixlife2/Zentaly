@@ -40,14 +40,17 @@ export function normalizeProductSupplierAssociations(value: unknown): ProductSup
     if (!['USD', 'VES', 'EUR'].includes(String(currency))) {
       throw new TypeError('La moneda del costo del proveedor no es válida.');
     }
-    const normalized: Record<string, unknown> = {
-      id, supplierName, supplierProductCode, currency,
-      active: item.active === undefined ? true : item.active,
-      preferred: item.preferred === true,
-    };
-    if (typeof normalized.active !== 'boolean') {
+    const active = item.active === undefined ? true : item.active;
+    const preferred = item.preferred === true;
+    if (typeof active !== 'boolean') {
       throw new TypeError('El estado de la asociación del proveedor no es válido.');
     }
+    if (preferred && !active) {
+      throw new TypeError('Un proveedor inactivo no puede ser el proveedor preferido.');
+    }
+    const normalized: Record<string, unknown> = {
+      id, supplierName, supplierProductCode, currency, active, preferred,
+    };
     if (normalized.preferred) preferredCount += 1;
 
     for (const key of OPTIONAL_TEXT_FIELDS) {
@@ -85,7 +88,7 @@ export function findDuplicateSupplierProductCode(
     const supplierRif = (association.supplierRif || '').trim().toUpperCase();
     const code = association.supplierProductCode.trim().toLowerCase();
     const duplicate = products.some((product) =>
-      product.id !== currentProductId &&
+      product.active && product.id !== currentProductId &&
       (product.supplierAssociations || []).some((existing) => {
         if (!existing.active || existing.supplierProductCode.trim().toLowerCase() !== code) return false;
         const existingRif = (existing.supplierRif || '').trim().toUpperCase();
@@ -97,6 +100,34 @@ export function findDuplicateSupplierProductCode(
       })
     );
     if (duplicate) return association.supplierProductCode;
+  }
+  return undefined;
+}
+
+export function findDuplicateSupplierBarcode(
+  products: Product[],
+  currentProductId: string | undefined,
+  associations: ProductSupplierAssociation[],
+): string | undefined {
+  for (const association of associations) {
+    if (!association.active || !association.supplierBarcode?.trim()) continue;
+    const supplierName = association.supplierName.trim().toLowerCase();
+    const supplierRif = (association.supplierRif || '').trim().toUpperCase();
+    const barcode = association.supplierBarcode.trim().toLowerCase();
+    const duplicate = products.some((product) =>
+      product.active && product.id !== currentProductId &&
+      (product.supplierAssociations || []).some((existing) => {
+        if (!existing.active || !existing.supplierBarcode ||
+            existing.supplierBarcode.trim().toLowerCase() !== barcode) return false;
+        const existingRif = (existing.supplierRif || '').trim().toUpperCase();
+        const existingName = existing.supplierName.trim().toLowerCase();
+        const sameSupplier = supplierRif && existingRif
+          ? supplierRif === existingRif
+          : supplierName === existingName;
+        return sameSupplier;
+      })
+    );
+    if (duplicate) return association.supplierBarcode;
   }
   return undefined;
 }
