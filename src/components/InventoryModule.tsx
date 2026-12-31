@@ -754,7 +754,7 @@ export function InventoryModule({
                         {field.type === 'select' ? (
                           <select
                             required={field.required}
-                            value={String(val || '')}
+                            value={String(val ?? '')}
                             onChange={(e) => setCustomAttrs({ ...customAttrs, [field.key]: e.target.value })}
                             className="w-full px-3 py-2 border border-slate-300 rounded-lg"
                           >
