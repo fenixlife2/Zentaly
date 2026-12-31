@@ -16,7 +16,7 @@ export function normalizeProductSupplierAssociations(value: unknown): ProductSup
 
   const seenSuppliers = new Set<string>();
   let preferredCount = 0;
-  return value.map((entry, index) => {
+  return value.map((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
       throw new TypeError('Cada asociación de proveedor debe ser un objeto válido.');
     }
