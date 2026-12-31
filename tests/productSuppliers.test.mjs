@@ -52,6 +52,7 @@ test('normaliza campos opcionales y acepta una lista vacía para productos hist�
 test('evita códigos de proveedor duplicados en productos internos diferentes', () => {
   const existing = {
     id: 'product-1',
+    active: true,
     supplierAssociations: [supplier({ supplierProductCode: 'REP-100' })],
   };
   const duplicate = findDuplicateSupplierProductCode(
