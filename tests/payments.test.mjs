@@ -123,3 +123,12 @@ test('abonos y devoluciones en efectivo aplican deltas de caja con redondeo mone
   assert.equal(afterCashRefund, 13.65);
   assert.throws(() => applyCashMovement(0, 0.01, 'OUT'), /supera el efectivo disponible/i);
 });
+
+test('rechaza saldos de inventario no finitos o negativos antes de registrar movimientos', async () => {
+  const { areInventoryBalancesValid } = await import('../src/utils/inventoryValidation.ts');
+  assert.equal(areInventoryBalancesValid(0, 0), true);
+  assert.equal(areInventoryBalancesValid(12.5, 8), true);
+  assert.equal(areInventoryBalancesValid(Number.NaN, 8), false);
+  assert.equal(areInventoryBalancesValid(8, Number.POSITIVE_INFINITY), false);
+  assert.equal(areInventoryBalancesValid(-0.01, 8), false);
+});
