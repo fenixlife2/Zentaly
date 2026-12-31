@@ -24,6 +24,7 @@ import {
 } from './src/utils/printerCatalog.ts';
 import { roundOfficial } from './src/utils/formatters.ts';
 import { areInventoryBalancesValid } from './src/utils/inventoryValidation.ts';
+import { withRollbackSnapshot } from './src/utils/transaction.ts';
 import { findDuplicateSupplierBarcode, findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from './src/utils/productSuppliers.ts';
 import { applyCashMovement, reconcileClosedSessionAfterOfflineCash } from './src/utils/cashReconciliation.ts';
 import {
@@ -640,8 +641,15 @@ async function startServer() {
     const user = getRequestUser(req)!;
     try {
       const payload = req.body as Omit<SaleRecord, 'id'>;
-      const saved = applySaleToDb(payload, user);
-      saveDatabase(db);
+      const saved = withRollbackSnapshot(
+        db,
+        (snapshot) => { db = snapshot; },
+        () => {
+          const sale = applySaleToDb(payload, user);
+          saveDatabase(db);
+          return sale;
+        },
+      );
       res.json({ sale: saved });
     } catch (err) {
       const error = err as Error & { statusCode?: number };
