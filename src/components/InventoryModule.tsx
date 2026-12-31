@@ -169,8 +169,13 @@ export function InventoryModule({
   const handleSaveProductForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sku.trim() || !barcode.trim() || !name.trim() || !category.trim() || !baseUnit.trim() ||
+        costUsd.trim() === '' || priceUsd.trim() === '' ||
         !Number.isFinite(Number(costUsd)) || Number(costUsd) < 0 ||
-        !Number.isFinite(Number(priceUsd)) || Number(priceUsd) < 0) {
+        !Number.isFinite(Number(priceUsd)) || Number(priceUsd) < 0 ||
+        !Number.isFinite(Number(minStock)) || Number(minStock) < 0 ||
+        !Number.isFinite(Number(stockFiscal)) || Number(stockFiscal) < 0 || Number(stockFiscal) > 1000000000 ||
+        !Number.isFinite(Number(stockNoFiscal)) || Number(stockNoFiscal) < 0 || Number(stockNoFiscal) > 1000000000 ||
+        !Number.isFinite(Number(packFactor)) || Number(packFactor) <= 0) {
       window.alert('Complete los datos generales obligatorios y verifique costo y precio.');
       setFormTab('GENERAL');
       return;
