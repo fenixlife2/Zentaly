@@ -13,13 +13,13 @@ const supplier = (overrides = {}) => ({
 
 test('permite asociar varios proveedores al mismo producto con códigos y costos distintos', () => {
   const result = normalizeProductSupplierAssociations([
-    supplier({ costUsd: 12, preferred: true }),
-    supplier({ id: 'association-2', supplierName: 'Distribuidora B', supplierRif: 'J-456', supplierProductCode: '008745-X', costUsd: 11.5, preferred: false }),
+    supplier({ referenceCost: 12, preferred: true }),
+    supplier({ id: 'association-2', supplierName: 'Distribuidora B', supplierRif: 'J-456', supplierProductCode: '008745-X', referenceCost: 11.5, preferred: false }),
   ]);
   assert.equal(result.length, 2);
   assert.equal(result[0].supplierProductCode, 'REP-4582');
   assert.equal(result[1].supplierProductCode, '008745-X');
-  assert.equal(result[1].costUsd, 11.5);
+  assert.equal(result[1].referenceCost, 11.5);
 });
 
 test('rechaza dos asociaciones del mismo proveedor para un producto', () => {
@@ -31,7 +31,7 @@ test('rechaza dos asociaciones del mismo proveedor para un producto', () => {
 
 test('rechaza asociaciones incompletas y costos inválidos', () => {
   assert.throws(() => normalizeProductSupplierAssociations([supplier({ supplierProductCode: '' })]), /código propio/i);
-  assert.throws(() => normalizeProductSupplierAssociations([supplier({ costUsd: -1 })]), /no negativo/i);
+  assert.throws(() => normalizeProductSupplierAssociations([supplier({ referenceCost: -1 })]), /no negativo/i);
 });
 
 test('permite cero o un proveedor preferido y rechaza dos', () => {
