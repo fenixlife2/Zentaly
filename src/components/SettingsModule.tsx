@@ -157,6 +157,7 @@ export function SettingsModule({
   const [newFieldLabel, setNewFieldLabel] = useState('');
   const [newFieldType, setNewFieldType] = useState<DynamicFieldType>('text');
   const [newFieldRequired, setNewFieldRequired] = useState(false);
+  const [newFieldCategory, setNewFieldCategory] = useState('ALL');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newRubroName, setNewRubroName] = useState('');
 
@@ -224,6 +225,7 @@ export function SettingsModule({
       type: newFieldType,
       required: newFieldRequired,
       options: newFieldType === 'select' ? ['Opción A', 'Opción B', 'Opción C'] : undefined,
+      categories: newFieldCategory === 'ALL' ? undefined : [newFieldCategory],
     };
     const updatedRubros = rubros.map((r) =>
       r.id === activeRubro.id ? { ...r, fields: [...r.fields, field] } : r,
@@ -414,6 +416,7 @@ export function SettingsModule({
                       <span className="text-slate-500 ml-2 font-mono-num">
                         [{f.type}] {f.required ? '· Obligatorio' : '· Opcional'}
                       </span>
+                      <div className="text-[11px] text-slate-500 mt-0.5">Aplica a: {f.categories?.join(', ') || 'Todas las categorías'}</div>
                     </div>
                     <button
                       type="button"
@@ -430,7 +433,7 @@ export function SettingsModule({
 
             <form onSubmit={handleAddFieldToRubro} className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
               <h4 className="font-bold text-slate-800">Agregar Nuevo Campo al Formulario de Producto</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <input
                   type="text"
                   required
@@ -449,6 +452,10 @@ export function SettingsModule({
                   <option value="date">Fecha (Vencimiento)</option>
                   <option value="select">Lista Desplegable</option>
                   <option value="boolean">Casilla Sí/No</option>
+                </select>
+                <select value={newFieldCategory} onChange={(e) => setNewFieldCategory(e.target.value)} className="px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                  <option value="ALL">Todas las categorías</option>
+                  {(activeRubro?.categories || []).map((category) => <option key={category} value={category}>{category}</option>)}
                 </select>
                 <label className="inline-flex items-center gap-2 px-2">
                   <input type="checkbox" checked={newFieldRequired} onChange={(e) => setNewFieldRequired(e.target.checked)} />
