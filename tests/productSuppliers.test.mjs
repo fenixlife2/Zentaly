@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from '../src/utils/productSuppliers.ts';
+import { findDuplicateSupplierBarcode, findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from '../src/utils/productSuppliers.ts';
 
 const supplier = (overrides = {}) => ({
   id: 'association-1',
@@ -64,4 +64,30 @@ test('evita códigos de proveedor duplicados en productos internos diferentes', 
   assert.equal(findDuplicateSupplierProductCode([existing], undefined, [
     supplier({ supplierName: 'Otro proveedor', supplierRif: 'J-999', supplierProductCode: 'REP-100' }),
   ]), undefined);
+});
+
+test('no permite marcar como preferido un proveedor inactivo', () => {
+  assert.throws(() => normalizeProductSupplierAssociations([
+    supplier({ active: false, preferred: true }),
+  ]), /inactivo/i);
+});
+
+test('evita códigos de barras de proveedor duplicados y permite reutilizarlos en proveedores distintos', () => {
+  const existing = {
+    id: 'product-1',
+    active: true,
+    supplierAssociations: [supplier({ supplierBarcode: 'BAR-100' })],
+  };
+  assert.equal(findDuplicateSupplierBarcode(
+    [existing], undefined,
+    [supplier({ id: 'new-association', supplierProductCode: 'NEW-1', supplierBarcode: 'bar-100' })],
+  ), 'bar-100');
+  assert.equal(findDuplicateSupplierBarcode(
+    [existing], undefined,
+    [supplier({ supplierName: 'Otro proveedor', supplierRif: 'J-999', supplierProductCode: 'NEW-1', supplierBarcode: 'BAR-100' })],
+  ), undefined);
+  assert.equal(findDuplicateSupplierBarcode(
+    [{ ...existing, active: false }], undefined,
+    [supplier({ id: 'new-association', supplierProductCode: 'NEW-1', supplierBarcode: 'BAR-100' })],
+  ), undefined);
 });
