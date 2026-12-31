@@ -430,9 +430,9 @@ export function FiscalSeniatModule({
         <div className="space-y-4">
           <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Emisión de Reporte Z (Cierre Fiscal Diario de Impresora)</h2>
+              <h2 className="text-sm font-bold text-slate-900">Resumen Z interno (no ejecuta cierre fiscal de impresora)</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Cierra los acumuladores fiscales pendientes de la caja seleccionada y asigna el correlativo oficial Z.
+                Consolida en Zentaly las facturas fiscales pendientes de la caja y asigna un correlativo interno. No envía comandos a la impresora ni sustituye el cierre Z físico.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -491,13 +491,13 @@ export function FiscalSeniatModule({
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 font-bold text-sm text-slate-900">
-              Historial de Reportes Z Emitidos
+              Historial de resúmenes Z internos
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase">
-                    <th className="py-3 px-4">N° Z</th>
+                    <th className="py-3 px-4">N° Z interno</th>
                     <th className="py-3 px-3">Fecha / Caja</th>
                     <th className="py-3 px-3">Impresora / Serial</th>
                     <th className="py-3 px-3">Rango Facturas</th>
@@ -505,7 +505,7 @@ export function FiscalSeniatModule({
                     <th className="py-3 px-3 text-right">IVA 16% (Bs)</th>
                     <th className="py-3 px-3 text-right">Base 8% (Bs)</th>
                     <th className="py-3 px-3 text-right">IVA 8% (Bs)</th>
-                    <th className="py-3 px-3 text-right">Total Z (Bs)</th>
+                    <th className="py-3 px-3 text-right">Total resumen (Bs)</th>
                     <th className="py-3 px-4 text-right">Acción</th>
                   </tr>
                 </thead>
