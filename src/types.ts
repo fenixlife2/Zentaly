@@ -286,6 +286,8 @@ export interface PurchaseRecord {
     quantity: number;
     unitCostUsd: number;
     taxType: TaxRateType;
+    supplierProductCode?: string;
+    supplierAssociationId?: string;
   }[];
   createdBy: string;
 }
