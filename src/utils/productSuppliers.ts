@@ -1,4 +1,4 @@
-import type { ProductSupplierAssociation } from '../types.ts';
+import type { Product, ProductSupplierAssociation } from '../types.ts';
 
 const OPTIONAL_TEXT_FIELDS = [
   'supplierRif', 'supplierBarcode', 'catalogReference', 'brand',
@@ -69,4 +69,31 @@ export function normalizeProductSupplierAssociations(value: unknown): ProductSup
     if (preferredCount > 1) throw new TypeError('Solo puede existir un proveedor preferido por producto.');
     return association;
   });
+}
+
+export function findDuplicateSupplierProductCode(
+  products: Product[],
+  currentProductId: string | undefined,
+  associations: ProductSupplierAssociation[],
+): string | undefined {
+  for (const association of associations) {
+    if (!association.active) continue;
+    const supplierName = association.supplierName.trim().toLowerCase();
+    const supplierRif = (association.supplierRif || '').trim().toUpperCase();
+    const code = association.supplierProductCode.trim().toLowerCase();
+    const duplicate = products.some((product) =>
+      product.id !== currentProductId &&
+      (product.supplierAssociations || []).some((existing) => {
+        if (!existing.active || existing.supplierProductCode.trim().toLowerCase() !== code) return false;
+        const existingRif = (existing.supplierRif || '').trim().toUpperCase();
+        const existingName = existing.supplierName.trim().toLowerCase();
+        const sameSupplier = supplierRif && existingRif
+          ? supplierRif === existingRif
+          : supplierName === existingName;
+        return sameSupplier;
+      })
+    );
+    if (duplicate) return association.supplierProductCode;
+  }
+  return undefined;
 }
