@@ -5,7 +5,7 @@ const OPTIONAL_TEXT_FIELDS = [
   'purchaseUnit', 'lastUpdatedAt', 'notes',
 ] as const;
 const OPTIONAL_NUMBER_FIELDS = [
-  'costUsd', 'minimumPurchaseQuantity', 'leadTimeDays', 'lastPurchaseCostUsd',
+  'referenceCost', 'minimumPurchaseQuantity', 'leadTimeDays', 'lastPurchaseCostUsd',
 ] as const;
 
 export function normalizeProductSupplierAssociations(value: unknown): ProductSupplierAssociation[] {
