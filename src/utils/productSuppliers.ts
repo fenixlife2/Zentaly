@@ -15,6 +15,7 @@ export function normalizeProductSupplierAssociations(value: unknown): ProductSup
   }
 
   const seenSuppliers = new Set<string>();
+  const seenIds = new Set<string>();
   let preferredCount = 0;
   return value.map((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -27,6 +28,8 @@ export function normalizeProductSupplierAssociations(value: unknown): ProductSup
     if (!id || !supplierName || !supplierProductCode) {
       throw new TypeError('Cada proveedor debe tener identificador, nombre y código propio de producto.');
     }
+    if (seenIds.has(id)) throw new TypeError('El identificador de asociación del proveedor está duplicado.');
+    seenIds.add(id);
     const supplierKey = String(item.supplierRif || supplierName).trim().toLowerCase();
     if (seenSuppliers.has(supplierKey)) {
       throw new TypeError('Un proveedor solo puede estar asociado una vez al mismo producto.');
