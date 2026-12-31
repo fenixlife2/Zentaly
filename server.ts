@@ -25,6 +25,7 @@ import {
 import { roundOfficial } from './src/utils/formatters.ts';
 import { areInventoryBalancesValid } from './src/utils/inventoryValidation.ts';
 import { findDuplicateSupplierBarcode, findDuplicateSupplierProductCode, normalizeProductSupplierAssociations } from './src/utils/productSuppliers.ts';
+import { findDuplicatePurchaseDocument } from './src/utils/purchaseValidation.ts';
 import { applyCashMovement, reconcileClosedSessionAfterOfflineCash } from './src/utils/cashReconciliation.ts';
 import {
   calculatePaymentUsdEquivalent,
@@ -1594,6 +1595,15 @@ async function startServer() {
     }
     if (input.date !== undefined && (typeof input.date !== 'string' || !Number.isFinite(Date.parse(input.date)))) {
       res.status(400).json({ error: 'Fecha de compra inválida.' });
+      return;
+    }
+    if (findDuplicatePurchaseDocument(db.purchases, {
+      supplierRif: input.supplierRif!,
+      invoiceNumber: input.invoiceNumber!,
+      controlNumber: input.controlNumber!,
+      isFiscal: input.isFiscal,
+    })) {
+      res.status(409).json({ error: 'Esta factura de compra ya fue registrada para el mismo proveedor. Verifique el número de factura y el número de control.' });
       return;
     }
 
