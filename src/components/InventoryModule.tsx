@@ -168,6 +168,21 @@ export function InventoryModule({
 
   const handleSaveProductForm = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!sku.trim() || !barcode.trim() || !name.trim() || !category.trim() || !baseUnit.trim() ||
+        !Number.isFinite(Number(costUsd)) || Number(costUsd) < 0 ||
+        !Number.isFinite(Number(priceUsd)) || Number(priceUsd) < 0) {
+      window.alert('Complete los datos generales obligatorios y verifique costo y precio.');
+      setFormTab('GENERAL');
+      return;
+    }
+    const missingDynamic = activeRubro.fields
+      .filter((field) => (!field.categories || field.categories.includes(category)) && field.required)
+      .some((field) => customAttrs[field.key] === undefined || customAttrs[field.key] === null || customAttrs[field.key] === '');
+    if (missingDynamic) {
+      window.alert('Complete los campos obligatorios correspondientes a la categoría seleccionada.');
+      setFormTab('GENERAL');
+      return;
+    }
     if (supplierAssociations.some((a) => !a.supplierName.trim() || !a.supplierProductCode.trim())) {
       window.alert('Complete el nombre del proveedor y su código de producto en cada asociación, o elimine la fila incompleta.');
       setFormTab('PROVEEDORES');
@@ -582,6 +597,7 @@ export function InventoryModule({
       {showProductForm && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-2 sm:p-4">
           <form
+            noValidate
             onSubmit={handleSaveProductForm}
             className={`bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-h-[94vh] flex flex-col overflow-hidden transition-all ${
               showCalculator ? 'max-w-6xl' : 'max-w-3xl'
