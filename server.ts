@@ -56,6 +56,19 @@ function saveDatabase(data: AppBootstrapData) {
   saveDatabaseToSqlite(data);
 }
 
+// Keep catalog mutations and their SQLite persistence in one rollback boundary.
+function persistDatabaseMutation<T>(mutation: () => T): T {
+  return withRollbackSnapshot(
+    db,
+    (snapshot) => { db = snapshot; },
+    () => {
+      const result = mutation();
+      saveDatabase(db);
+      return result;
+    },
+  );
+}
+
 let db: AppBootstrapData = loadDatabaseFromSqlite();
 
 // Add newly shipped built-in rubro fields without replacing user-defined templates,
@@ -1414,8 +1427,10 @@ async function startServer() {
         customAttributes: input.customAttributes || {},
         supplierAssociations: supplierAssociations ?? current.supplierAssociations ?? [], updatedAt: nowIso,
       };
-      db.products[existingIdx] = updated;
-      saveDatabase(db);
+      persistDatabaseMutation(() => {
+        db.products[existingIdx] = updated;
+        return updated;
+      });
       res.json({ product: updated });
       return;
     }
@@ -1433,8 +1448,10 @@ async function startServer() {
       res.status(409).json({ error: 'Ya existe un producto con ese identificador, SKU o código de barras.' });
       return;
     }
-    db.products.unshift(created);
-    saveDatabase(db);
+    persistDatabaseMutation(() => {
+      db.products.unshift(created);
+      return created;
+    });
     res.json({ product: created });
   });
 
@@ -1444,8 +1461,10 @@ async function startServer() {
       res.status(404).json({ error: 'Producto no encontrado.' });
       return;
     }
-    prod.active = false;
-    saveDatabase(db);
+    persistDatabaseMutation(() => {
+      prod.active = false;
+      return true;
+    });
     res.json({ ok: true });
   });
 
