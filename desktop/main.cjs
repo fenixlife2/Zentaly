@@ -144,12 +144,21 @@ ipcMain.handle('zentaly:start-server', async () => {
   process.env.ZENTALY_PRODUCTION_SETUP = 'true';
   process.env.ZENTALY_WEB_DIST_DIR = path.join(app.getAppPath(), 'dist');
   const serverEntry = path.join(app.getAppPath(), 'dist-server', 'server.mjs');
-  serverModule = await import(pathToFileURL(serverEntry).href);
-  const url = `http://127.0.0.1:${port}`;
-  localServerUrl = url;
-  await waitForServer(`${url}/api/system/lan-health`);
-  await mainWindow.loadURL(url);
-  return { ok: true, url };
+  try {
+    serverModule = await import(pathToFileURL(serverEntry).href);
+    const url = `http://127.0.0.1:${port}`;
+    localServerUrl = url;
+    await waitForServer(`${url}/api/system/lan-health`);
+    await mainWindow.loadURL(url);
+    return { ok: true, url };
+  } catch (error) {
+    if (serverModule?.stopServer) {
+      try { await serverModule.stopServer(); } catch {}
+    }
+    serverModule = null;
+    localServerUrl = null;
+    throw error;
+  }
 });
 
 app.whenReady().then(() => {
