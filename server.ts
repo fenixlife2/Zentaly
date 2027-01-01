@@ -1062,9 +1062,13 @@ async function startServer() {
       res.status(400).json({ error: 'Los montos de apertura deben ser números válidos y no negativos.' });
       return;
     }
-    const nowIso = new Date().toISOString();
-    const sessionId = `sess-${Date.now()}`;
-    reg.status = 'ABIERTA';
+    const result = withRollbackSnapshot(
+      db,
+      (snapshot) => { db = snapshot; },
+      () => {
+        const nowIso = new Date().toISOString();
+        const sessionId = `sess-${Date.now()}`;
+        reg.status = 'ABIERTA';
     reg.currentCashierId = user.id;
     reg.currentCashierName = user.name;
     reg.openedAt = nowIso;
@@ -1100,9 +1104,12 @@ async function startServer() {
       },
       status: 'ABIERTA' as const,
     };
-    db.sessions.unshift(session);
-    saveDatabase(db);
-    res.json({ register: reg, session });
+        db.sessions.unshift(session);
+        saveDatabase(db);
+        return { register: reg, session };
+      },
+    );
+    res.json(result);
   });
 
   app.post('/api/registers/:id/close', requireAuth, (req, res) => {
@@ -1186,8 +1193,12 @@ async function startServer() {
       res.status(409).json({ error: 'El retiro o gasto supera el efectivo disponible en la sesión de caja.' });
       return;
     }
-    const amt = Number(amount);
-    const movement = {
+    const result = withRollbackSnapshot(
+      db,
+      (snapshot) => { db = snapshot; },
+      () => {
+        const amt = Number(amount);
+        const movement = {
       id: `cm-${Date.now()}`,
       registerId: reg.id,
       registerCode: reg.code,
@@ -1213,8 +1224,11 @@ async function startServer() {
         }
       }
     }
-    saveDatabase(db);
-    res.json({ movement });
+        saveDatabase(db);
+        return { movement };
+      },
+    );
+    res.json(result);
   });
 
   // Issue Fiscal Z Report (Admin only)
