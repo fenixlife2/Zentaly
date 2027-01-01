@@ -1069,9 +1069,13 @@ async function startServer() {
       res.status(400).json({ error: 'Los montos de apertura deben ser números válidos y no negativos.' });
       return;
     }
-    const nowIso = new Date().toISOString();
-    const sessionId = `sess-${Date.now()}`;
-    reg.status = 'ABIERTA';
+    const result = withRollbackSnapshot(
+      db,
+      (snapshot) => { db = snapshot; },
+      () => {
+        const nowIso = new Date().toISOString();
+        const sessionId = `sess-${Date.now()}`;
+        reg.status = 'ABIERTA';
     reg.currentCashierId = user.id;
     reg.currentCashierName = user.name;
     reg.openedAt = nowIso;
@@ -1107,9 +1111,12 @@ async function startServer() {
       },
       status: 'ABIERTA' as const,
     };
-    db.sessions.unshift(session);
-    saveDatabase(db);
-    res.json({ register: reg, session });
+        db.sessions.unshift(session);
+        saveDatabase(db);
+        return { register: reg, session };
+      },
+    );
+    res.json(result);
   });
 
   app.post('/api/registers/:id/close', requireAuth, (req, res) => {
@@ -1198,8 +1205,12 @@ async function startServer() {
       res.status(409).json({ error: 'El retiro o gasto supera el efectivo disponible en la sesión de caja.' });
       return;
     }
-    const amt = Number(amount);
-    const movement = {
+    const result = withRollbackSnapshot(
+      db,
+      (snapshot) => { db = snapshot; },
+      () => {
+        const amt = Number(amount);
+        const movement = {
       id: `cm-${Date.now()}`,
       registerId: reg.id,
       registerCode: reg.code,
@@ -1225,8 +1236,11 @@ async function startServer() {
         }
       }
     }
-    saveDatabase(db);
-    res.json({ movement });
+        saveDatabase(db);
+        return { movement };
+      },
+    );
+    res.json(result);
   });
 
   // Issue Fiscal Z Report (Admin only)
@@ -1503,9 +1517,13 @@ async function startServer() {
       res.status(409).json({ error: 'El movimiento excede el límite permitido o produciría un saldo de inventario inválido.' });
       return;
     }
-    const nowIso = new Date().toISOString();
+    const result = withRollbackSnapshot(
+      db,
+      (snapshot) => { db = snapshot; },
+      () => {
+        const nowIso = new Date().toISOString();
 
-    if (movementType === 'TRASLADO_A_FISCAL') {
+        if (movementType === 'TRASLADO_A_FISCAL') {
       const prevNoFiscal = prod.stockNoFiscal;
       const prevFiscal = prod.stockFiscal;
       const actualMove = qty;
@@ -1621,9 +1639,12 @@ async function startServer() {
       });
     }
 
-    prod.updatedAt = nowIso;
-    saveDatabase(db);
-    res.json({ product: prod, kardex: db.kardex.slice(0, 120) });
+        prod.updatedAt = nowIso;
+        saveDatabase(db);
+        return { product: prod, kardex: db.kardex.slice(0, 120) };
+      },
+    );
+    res.json(result);
   });
 
   // Purchases (Libro de Compras + Stock & Kardex entry) - Admin only
@@ -1720,8 +1741,12 @@ async function startServer() {
         supplierProductCode: item.supplierProductCode, supplierAssociationId: item.supplierAssociationId,
       })),
     };
-    const kardexEntries: KardexMovement[] = [];
-    for (const { item, product } of resolvedItems) {
+    const result = withRollbackSnapshot(
+      db,
+      (snapshot) => { db = snapshot; },
+      () => {
+        const kardexEntries: KardexMovement[] = [];
+        for (const { item, product } of resolvedItems) {
       const prevBal = input.isFiscal ? product.stockFiscal : product.stockNoFiscal;
       const newBal = Number((prevBal + item.quantity).toFixed(4));
       if (input.isFiscal) product.stockFiscal = newBal;
@@ -1747,10 +1772,13 @@ async function startServer() {
         userId: user.id, userName: user.name, notes: purchase.supplierName,
       });
     }
-    db.kardex.unshift(...kardexEntries);
-    db.purchases.unshift(purchase);
-    saveDatabase(db);
-    res.json({ purchase });
+        db.kardex.unshift(...kardexEntries);
+        db.purchases.unshift(purchase);
+        saveDatabase(db);
+        return { purchase };
+      },
+    );
+    res.json(result);
   });
 
   // BCV & Exchange Rates (Admin only)
