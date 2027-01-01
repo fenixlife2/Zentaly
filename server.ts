@@ -2,6 +2,7 @@ import express from 'express';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import fs from 'fs';
 import net from 'net';
+import { startLanDiscovery } from './server/lanDiscovery.ts';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -2382,12 +2383,16 @@ export class ErrorOverlay extends HTMLElement {}
     });
   }
 
-  const PORT = 3000;
+  const PORT = Number(process.env.ZENTALY_PORT || 3000);
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`ZENTALY POS server running on http://0.0.0.0:${PORT} (SQLite: ${SQLITE_DB_PATH})`);
   });
+  const lanDiscovery = process.env.ZENTALY_DISABLE_LAN_DISCOVERY === 'true'
+    ? null
+    : startLanDiscovery({ port: PORT });
 
   const shutdown = () => {
+    lanDiscovery?.close();
     server.close(() => {
       closeSqliteDatabase();
       process.exit(0);
