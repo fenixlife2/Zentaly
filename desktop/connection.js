@@ -40,6 +40,11 @@ async function discover() {
       return;
     }
     setStatus(`Se encontraron ${servers.length} servidor(es).`);
+    if (servers.length === 1) {
+      const server = servers[0];
+      await connect([...server.addresses, server.hostname], server.port);
+      return;
+    }
     for (const server of servers) {
       const item = document.createElement('div');
       item.className = 'server';
