@@ -294,6 +294,50 @@ export function saveRubroTemplatesToSqlite(rubros: AppBootstrapData['rubros']): 
   }
 }
 
+export function createInitialDesktopData(): AppBootstrapData {
+  const initial = createInitialSeedData();
+  initial.settings = {
+    ...initial.settings,
+    companyName: 'ZENTALY POS',
+    companyRif: '',
+    companyAddress: '',
+    companyPhone: '',
+    nextInvoiceSeq: 1,
+    nextControlSeq: 1,
+    nextNoFiscalSeq: 1,
+    nextZSeq: 1,
+    art177Checklist: {
+      rifVisibleInStore: false,
+      fiscalPrinterAuthorized: false,
+      dailyZReportArchive: false,
+      booksUpdatedMonthly: false,
+      digitalBackup10Years: false,
+      igtfPerceptionConfigured: false,
+    },
+  };
+  initial.rates = {
+    ...initial.rates,
+    bcvUsd: 0,
+    bcvEur: 0,
+    referentialUsd: 0,
+    updatedAt: '',
+    updatedBy: '',
+    history: [],
+  };
+  initial.printers = [];
+  initial.registers = [];
+  initial.sessions = [];
+  initial.users = [];
+  initial.products = [];
+  initial.clients = [];
+  initial.sales = [];
+  initial.purchases = [];
+  initial.kardex = [];
+  initial.zReports = [];
+  initial.cashMovements = [];
+  return initial;
+}
+
 export function loadDatabaseFromSqlite(): AppBootstrapData {
   const db = getDb();
   const settingsRow = db.prepare('SELECT value_json FROM app_meta WHERE key = ?').get('settings') as { value_json: string } | undefined;
@@ -314,7 +358,9 @@ export function loadDatabaseFromSqlite(): AppBootstrapData {
       }
     }
     if (!initial) {
-      initial = createInitialSeedData();
+      initial = process.env.ZENTALY_PRODUCTION_SETUP === 'true'
+        ? createInitialDesktopData()
+        : createInitialSeedData();
     }
     saveDatabaseToSqlite(initial);
     return initial;

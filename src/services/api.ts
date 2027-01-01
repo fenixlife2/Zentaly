@@ -99,7 +99,15 @@ async function apiFetch<T>(url: string, options: RequestInit = {}, userId?: stri
 }
 
 export const posApi = {
-  getPublicUsers: () => apiFetch<{ users: Omit<UserAccount, 'pin'>[]; companyName: string }>('/api/auth/users'),
+  getPublicUsers: () => apiFetch<{ users: Omit<UserAccount, 'pin'>[]; companyName: string; setupRequired: boolean; setupAllowed: boolean }>('/api/auth/users'),
+  setupInitialAdmin: async (name: string, username: string, pin: string) => {
+    const result = await apiFetch<{ user: Omit<UserAccount, 'pin'>; token: string }>('/api/auth/setup', {
+      method: 'POST',
+      body: JSON.stringify({ name, username, pin }),
+    });
+    localStorage.setItem(AUTH_TOKEN_KEY, result.token);
+    return result;
+  },
   login: async (username: string, pin: string) => {
     const result = await apiFetch<{ user: Omit<UserAccount, 'pin'>; token: string }>('/api/auth/login', {
       method: 'POST',

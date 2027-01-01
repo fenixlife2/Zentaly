@@ -2,6 +2,7 @@ import express from 'express';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import fs from 'fs';
 import net from 'net';
+import { startLanDiscovery } from './server/lanDiscovery.ts';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -565,16 +566,56 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   return savedSale;
 }
 
+let stopServerHandler: (() => Promise<void>) | null = null;
+
+export async function stopServer(): Promise<void> {
+  await stopServerHandler?.();
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '4mb' }));
 
+  app.get('/api/system/lan-health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, service: 'zentaly', transport: 'lan', storage: 'sqlite-local' });
+  });
+
   // Public user list (without PIN) for login selector
-  app.get('/api/auth/users', (_req, res) => {
+  app.get('/api/auth/users', (req, res) => {
     const publicUsers = db.users
       .filter((u) => u.active)
       .map(({ pin: _pin, ...rest }) => rest);
-    res.json({ users: publicUsers, companyName: db.settings.companyName });
+    const remoteAddress = String(req.socket.remoteAddress || req.ip || '').toLowerCase();
+    const setupAllowed = remoteAddress === '127.0.0.1' || remoteAddress === '::1' || remoteAddress === '::ffff:127.0.0.1';
+    res.json({ users: publicUsers, companyName: db.settings.companyName, setupRequired: db.users.length === 0, setupAllowed });
+  });
+
+  app.post('/api/auth/setup', (req, res) => {
+    const remoteAddress = String(req.socket.remoteAddress || req.ip || '').toLowerCase();
+    const isLoopback = remoteAddress === '127.0.0.1' || remoteAddress === '::1' || remoteAddress === '::ffff:127.0.0.1';
+    if (!isLoopback) { res.status(403).json({ error: 'La creación del administrador inicial solo se permite desde el equipo servidor.' }); return; }
+    if (db.users.length > 0) { res.status(409).json({ error: 'El administrador inicial ya fue creado.' }); return; }
+    const name = String(req.body?.name || '').trim();
+    const username = String(req.body?.username || '').trim().toLowerCase();
+    const pin = String(req.body?.pin || '').trim();
+    if (name.length < 2 || name.length > 100) { res.status(400).json({ error: 'Ingrese el nombre completo del administrador.' }); return; }
+    if (!/^[a-z0-9._-]{3,40}$/.test(username)) { res.status(400).json({ error: 'El usuario debe tener entre 3 y 40 caracteres: letras, números, punto, guion o guion bajo.' }); return; }
+    if (pin.length < 6 || pin.length > 64) { res.status(400).json({ error: 'El PIN inicial debe tener entre 6 y 64 caracteres.' }); return; }
+    const salt = randomBytes(16).toString('hex');
+    const securePin = ['scrypt', salt, scryptSync(pin, salt, 64).toString('hex')].join(String.fromCharCode(36));
+    const created: UserAccount = { id: 'usr-admin-' + randomBytes(12).toString('hex'), name, username, pin: securePin, role: 'admin', assignedRegisterId: '', active: true, createdAt: new Date().toISOString() };
+    try {
+      persistDatabaseMutation(() => { db.users.push(created); return created; });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'No se pudo guardar el administrador inicial.' });
+      return;
+    }
+    const now = Date.now();
+    const token = randomBytes(32).toString('base64url');
+    activeSessions.set(token, { userId: created.id, expiresAt: now + SESSION_TTL_MS });
+    const { pin: _pin, ...safeUser } = created;
+    res.status(201).json({ user: safeUser, token, expiresIn: SESSION_TTL_MS });
   });
 
   app.post('/api/auth/login', (req, res) => {
@@ -2375,27 +2416,26 @@ export class ErrorOverlay extends HTMLElement {}
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
+    const distPath = path.resolve(process.env.ZENTALY_WEB_DIST_DIR || path.resolve(__dirname, 'dist'));
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.resolve(distPath, 'index.html'));
     });
   }
 
-  const PORT = 3000;
+  const PORT = Number(process.env.ZENTALY_PORT || 3000);
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`ZENTALY POS server running on http://0.0.0.0:${PORT} (SQLite: ${SQLITE_DB_PATH})`);
   });
-
+  const lanDiscovery = process.env.ZENTALY_DISABLE_LAN_DISCOVERY === 'true' ? null : startLanDiscovery({ port: PORT });
+  stopServerHandler = () => new Promise((resolve) => {
+    lanDiscovery?.close();
+    server.close(() => { closeSqliteDatabase(); resolve(); });
+  });
   const shutdown = () => {
-    server.close(() => {
-      closeSqliteDatabase();
-      process.exit(0);
-    });
-    setTimeout(() => {
-      closeSqliteDatabase();
-      process.exit(0);
-    }, 1500).unref();
+    const forceExit = setTimeout(() => { closeSqliteDatabase(); process.exit(0); }, 5000);
+    forceExit.unref();
+    void stopServer().finally(() => { clearTimeout(forceExit); process.exit(0); });
   };
 
   process.once('SIGTERM', shutdown);
