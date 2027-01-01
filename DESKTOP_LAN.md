@@ -7,6 +7,12 @@
 - Los clientes abren la misma interfaz desde el servidor y usan la API LAN. No abren ni copian el archivo SQLite.
 - El servidor escucha en todas las interfaces de red; el descubrimiento usa UDP 45871 y la API usa un puerto TCP libre entre 3000 y 3010.
 
+## Primer arranque y administrador
+
+En una instalación nueva de escritorio, ZENTALY crea una base vacía: no carga los productos, ventas, cajas, impresoras, tasas ni usuarios ficticios de demostración. Al abrir el servidor en ese mismo equipo, la pantalla solicita crear el primer administrador. La ruta de creación está limitada a conexiones locales del propio servidor; un cliente LAN no puede apropiarse de una instalación todavía sin configurar.
+
+Las plantillas de rubros se conservan como configuración inicial, pero la empresa, los usuarios, las tasas, las cajas y los registros operativos deben configurarse con los datos reales del negocio.
+
 ## Datos y actualizaciones
 
 La base de datos se guarda bajo el directorio de datos de usuario de Electron, fuera de la carpeta de instalación. El instalador/actualizador no debe borrar esa carpeta. No se debe compartir el archivo SQLite por una carpeta de red ni abrirlo desde los clientes.
