@@ -3,7 +3,7 @@
   "productName": "ZENTALY POS",
   "copyright": "Copyright © 2026 ZENTALY POS",
   "directories": {
-    "buildResources": "build",
+    "buildResources": "public/icons",
     "output": "release"
   },
   "files": [
@@ -27,7 +27,7 @@
         ]
       }
     ],
-    "icon": "build/icon.ico",
+    "icon": "public/icons/zentaly-pos.ico",
     "artifactName": "ZENTALY-POS-Setup-${version}.exe"
   },
   "nsis": {
@@ -36,14 +36,14 @@
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
     "shortcutName": "ZENTALY POS",
-    "installerIcon": "build/icon.ico",
-    "uninstallerIcon": "build/icon.ico"
+    "installerIcon": "public/icons/zentaly-pos.ico",
+    "uninstallerIcon": "public/icons/zentaly-pos.ico"
   },
   "mac": {
     "target": [
       "dmg"
     ],
-    "icon": "build/icon-1024.png",
+    "icon": "public/icons/icon-1024x1024.png",
     "category": "public.app-category.business"
   },
   "linux": {
@@ -51,7 +51,7 @@
       "AppImage",
       "deb"
     ],
-    "icon": "build/icon.png",
+    "icon": "public/icons/icon-512x512.png",
     "category": "Office"
   }
 }
