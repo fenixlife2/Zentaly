@@ -8,6 +8,7 @@ const DISCOVERY_PORT = 45871;
 const DISCOVERY_REQUEST = 'ZENTALY_DISCOVER_V1';
 let mainWindow = null;
 let serverModule = null;
+let localServerUrl = null;
 let isQuitting = false;
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -135,7 +136,7 @@ ipcMain.handle('zentaly:connect', async (_event, host, portValue) => {
 });
 
 ipcMain.handle('zentaly:start-server', async () => {
-  if (serverModule) return { ok: true, url: 'http://127.0.0.1:3000' };
+  if (serverModule && localServerUrl) return { ok: true, url: localServerUrl };
   const port = await findAvailablePort();
   process.env.NODE_ENV = 'production';
   process.env.ZENTALY_PORT = String(port);
@@ -144,6 +145,7 @@ ipcMain.handle('zentaly:start-server', async () => {
   const serverEntry = path.join(app.getAppPath(), 'dist-server', 'server.mjs');
   serverModule = await import(pathToFileURL(serverEntry).href);
   const url = `http://127.0.0.1:${port}`;
+  localServerUrl = url;
   await waitForServer(`${url}/api/system/lan-health`);
   await mainWindow.loadURL(url);
   return { ok: true, url };
@@ -161,7 +163,10 @@ app.on('before-quit', (event) => {
   isQuitting = true;
   const runningServer = serverModule;
   serverModule = null;
-  Promise.resolve(runningServer.stopServer?.()).finally(() => app.quit());
+  Promise.resolve(runningServer.stopServer?.()).finally(() => {
+    localServerUrl = null;
+    app.quit();
+  });
 });
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
