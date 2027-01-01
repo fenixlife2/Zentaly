@@ -570,6 +570,12 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '4mb' }));
 
+  // Minimal health probe used by desktop clients before opening the shared LAN session.
+  app.get('/api/system/lan-health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, service: 'zentaly', transport: 'lan', storage: 'sqlite-local' });
+  });
+
   // Public user list (without PIN) for login selector
   app.get('/api/auth/users', (_req, res) => {
     const publicUsers = db.users
@@ -2376,7 +2382,7 @@ export class ErrorOverlay extends HTMLElement {}
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
+    const distPath = path.resolve(process.env.ZENTALY_WEB_DIST_DIR || path.resolve(__dirname, 'dist'));
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.resolve(distPath, 'index.html'));
