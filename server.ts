@@ -566,6 +566,12 @@ function applySaleToDb(saleInput: Omit<SaleRecord, 'id'> & { id?: string }, acto
   return savedSale;
 }
 
+let stopServerHandler: (() => Promise<void>) | null = null;
+
+export async function stopServer(): Promise<void> {
+  await stopServerHandler?.();
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '4mb' }));
@@ -2397,16 +2403,24 @@ export class ErrorOverlay extends HTMLElement {}
     ? null
     : startLanDiscovery({ port: PORT });
 
-  const shutdown = () => {
+  stopServerHandler = () => new Promise((resolve) => {
     lanDiscovery?.close();
     server.close(() => {
       closeSqliteDatabase();
-      process.exit(0);
+      resolve();
     });
-    setTimeout(() => {
+  });
+
+  const shutdown = () => {
+    const forceExit = setTimeout(() => {
       closeSqliteDatabase();
       process.exit(0);
-    }, 1500).unref();
+    }, 5000);
+    forceExit.unref();
+    void stopServer().finally(() => {
+      clearTimeout(forceExit);
+      process.exit(0);
+    });
   };
 
   process.once('SIGTERM', shutdown);
