@@ -43,37 +43,5 @@
     "electron": "^38.0.0",
     "electron-builder": "^26.0.12"
   },
-  "main": "desktop/main.cjs",
-  "build": {
-    "appId": "com.zentaly.pos",
-    "productName": "ZENTALY POS",
-    "asar": true,
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "dist/**/*",
-      "dist-server/**/*",
-      "desktop/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    },
-    "artifactName": "ZENTALY-Setup-${version}.${ext}"
-  }
+  "main": "desktop/main.cjs"
 }
