@@ -117,6 +117,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     await performLogin(username, pin);
   };
 
+  // Never allow a LAN client to claim an unconfigured server installation.
   if (!usersLoaded) {
     return <div className="min-h-screen bg-[#0F172A] flex items-center justify-center text-sm text-slate-200">Conectando con la base de datos SQLite...</div>;
   }
