@@ -39,6 +39,10 @@ El instalador NSIS se genera en `release/`.
 
 Todos los equipos deben estar en la misma red local y poder comunicarse entre sí. El servidor debe permanecer encendido y no entrar en suspensión durante la jornada.
 
+## Impresoras en varios equipos
+
+La API y los trabajos de impresión TCP actuales se ejecutan en el servidor. Para esta primera versión LAN, las impresoras de red deben ser accesibles desde el equipo servidor. La impresión fiscal/USB conectada físicamente a un equipo cliente requiere una validación adicional o un agente local de impresión; no se considera verificada en esta etapa.
+
 ## Seguridad operativa
 
 - Usar una red privada y protegida con contraseña; no publicar los puertos de ZENTALY en Internet ni redirigirlos en el router.
