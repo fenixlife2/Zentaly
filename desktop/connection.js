@@ -13,15 +13,21 @@ function setBusy(busy) {
   startButton.disabled = busy;
   connectButton.disabled = busy;
 }
-async function connect(host, port) {
-  try {
-    setBusy(true);
-    setStatus(`Conectando con ${host}...`);
-    await window.zentalyDesktop.connectToServer(host, port);
-  } catch (error) {
-    setStatus(error.message || 'No se pudo conectar al servidor.', true);
-    setBusy(false);
+async function connect(hostOrHosts, port) {
+  const hosts = Array.isArray(hostOrHosts) ? hostOrHosts.filter(Boolean) : [hostOrHosts];
+  let lastError = null;
+  setBusy(true);
+  for (const host of hosts) {
+    try {
+      setStatus(`Conectando con ${host}...`);
+      await window.zentalyDesktop.connectToServer(host, port);
+      return;
+    } catch (error) {
+      lastError = error;
+    }
   }
+  setStatus(lastError?.message || 'No se pudo conectar al servidor.', true);
+  setBusy(false);
 }
 async function discover() {
   serversEl.replaceChildren();
@@ -45,7 +51,7 @@ async function discover() {
       details.append(title, sub);
       const button = document.createElement('button');
       button.textContent = 'Conectar';
-      button.addEventListener('click', () => connect(server.addresses[0] || server.hostname, server.port));
+      button.addEventListener('click', () => connect([...server.addresses, server.hostname], server.port));
       item.append(details, button);
       serversEl.append(item);
     }
