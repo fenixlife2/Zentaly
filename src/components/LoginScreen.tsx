@@ -7,6 +7,70 @@ interface LoginScreenProps {
   onLoginSuccess: (user: Omit<UserAccount, 'pin'>) => void;
 }
 
+function FirstAdminSetup({ onLoginSuccess }: LoginScreenProps) {
+  const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [pin, setPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    if (pin !== confirmPin) {
+      setError('Los PIN no coinciden.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const result = await posApi.setupInitialAdmin(name, username, pin);
+      onLoginSuccess(result.user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo crear el administrador.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0F172A] flex items-center justify-center p-4">
+      <div className="w-full max-w-lg bg-white rounded-xl shadow-2xl p-7">
+        <div className="mb-6">
+          <div className="text-xs font-bold tracking-[0.2em] text-[#EA580C] mb-2">CONFIGURACIÓN INICIAL</div>
+          <h1 className="text-2xl font-bold text-slate-900">Crear administrador principal</h1>
+          <p className="text-sm text-slate-500 mt-2">
+            Esta instalación está vacía. Crea las credenciales del administrador que tendrá el control inicial de ZENTALY.
+          </p>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="first-admin-name" className="block text-xs font-semibold text-slate-700 mb-1.5">Nombre completo</label>
+            <input id="first-admin-name" value={name} onChange={(event) => setName(event.target.value)} required minLength={2} maxLength={100} autoComplete="name" className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30" placeholder="Nombre del administrador" />
+          </div>
+          <div>
+            <label htmlFor="first-admin-username" className="block text-xs font-semibold text-slate-700 mb-1.5">Usuario</label>
+            <input id="first-admin-username" value={username} onChange={(event) => setUsername(event.target.value.toLowerCase())} required minLength={3} maxLength={40} pattern="[a-z0-9._-]+" autoComplete="username" className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30" placeholder="Ej.: administrador" />
+          </div>
+          <div>
+            <label htmlFor="first-admin-pin" className="block text-xs font-semibold text-slate-700 mb-1.5">PIN / clave de acceso</label>
+            <input id="first-admin-pin" type="password" value={pin} onChange={(event) => setPin(event.target.value)} required minLength={6} maxLength={64} autoComplete="new-password" className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30" placeholder="Mínimo 6 caracteres" />
+          </div>
+          <div>
+            <label htmlFor="first-admin-confirm" className="block text-xs font-semibold text-slate-700 mb-1.5">Confirmar PIN / clave</label>
+            <input id="first-admin-confirm" type="password" value={confirmPin} onChange={(event) => setConfirmPin(event.target.value)} required minLength={6} maxLength={64} autoComplete="new-password" className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/30" placeholder="Repita la clave" />
+          </div>
+          {error && <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">{error}</div>}
+          <button type="submit" disabled={loading} className="w-full py-3 px-4 bg-[#1E293B] hover:bg-slate-800 text-white text-sm font-semibold rounded-lg disabled:opacity-60">
+            {loading ? 'Creando administrador...' : 'Crear administrador y entrar'}
+          </button>
+        </form>
+        <p className="text-[11px] text-slate-400 mt-4">Por seguridad, esta creación inicial solo se acepta desde el equipo servidor.</p>
+      </div>
+    </div>
+  );
+}
+
 export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [users, setUsers] = useState<Omit<UserAccount, 'pin'>[]>([]);
   const [companyName, setCompanyName] = useState('ZENTALY POS');
@@ -14,6 +78,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [usersLoaded, setUsersLoaded] = useState(false);
 
   useEffect(() => {
     posApi
@@ -21,9 +86,12 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       .then((res) => {
         setUsers(res.users);
         setCompanyName(res.companyName || 'ZENTALY POS');
+        setUsersLoaded(true);
       })
-      .catch(() => {
+      .catch((err) => {
         setUsers([]);
+        setError(err instanceof Error ? err.message : 'No se pudo conectar con el servidor ZENTALY.');
+        setUsersLoaded(true);
       });
   }, []);
 
@@ -44,6 +112,13 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     e.preventDefault();
     await performLogin(username, pin);
   };
+
+  if (!usersLoaded) {
+    return <div className="min-h-screen bg-[#0F172A] flex items-center justify-center text-sm text-slate-200">Conectando con la base de datos SQLite...</div>;
+  }
+  if (users.length === 0 && !error) {
+    return <FirstAdminSetup onLoginSuccess={onLoginSuccess} />;
+  }
 
   return (
     <div className="min-h-screen bg-[#0F172A] flex items-center justify-center p-4 sm:p-8">
