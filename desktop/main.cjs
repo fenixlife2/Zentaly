@@ -40,7 +40,8 @@ function createWindow() {
     },
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  mainWindow.loadFile(path.join(__dirname, 'connection.html'));
+  if (localServerUrl) mainWindow.loadURL(localServerUrl);
+  else mainWindow.loadFile(path.join(__dirname, 'connection.html'));
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
