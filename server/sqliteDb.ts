@@ -294,7 +294,7 @@ export function saveRubroTemplatesToSqlite(rubros: AppBootstrapData['rubros']): 
   }
 }
 
-function createInitialDesktopData(): AppBootstrapData {
+export function createInitialDesktopData(): AppBootstrapData {
   const initial = createInitialSeedData();
   initial.settings = {
     ...initial.settings,
