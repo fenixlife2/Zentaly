@@ -306,6 +306,23 @@ function createInitialDesktopData(): AppBootstrapData {
     nextControlSeq: 1,
     nextNoFiscalSeq: 1,
     nextZSeq: 1,
+    art177Checklist: {
+      rifVisibleInStore: false,
+      fiscalPrinterAuthorized: false,
+      dailyZReportArchive: false,
+      booksUpdatedMonthly: false,
+      digitalBackup10Years: false,
+      igtfPerceptionConfigured: false,
+    },
+  };
+  initial.rates = {
+    ...initial.rates,
+    bcvUsd: 0,
+    bcvEur: 0,
+    referentialUsd: 0,
+    updatedAt: '',
+    updatedBy: '',
+    history: [],
   };
   initial.printers = [];
   initial.registers = [];
