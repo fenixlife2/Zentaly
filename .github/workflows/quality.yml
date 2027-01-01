@@ -31,6 +31,8 @@ jobs:
         run: npm run build
       - name: Desktop server bundle
         run: npm run build:server
+      - name: Desktop shell syntax
+        run: node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/connection.js
 
   desktop-windows:
     runs-on: windows-latest
