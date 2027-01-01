@@ -80,6 +80,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [loading, setLoading] = useState(false);
   const [usersLoaded, setUsersLoaded] = useState(false);
   const [setupAllowed, setSetupAllowed] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(false);
 
   useEffect(() => {
     posApi
@@ -88,6 +89,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         setUsers(res.users);
         setCompanyName(res.companyName || 'ZENTALY POS');
         setSetupAllowed(res.setupAllowed);
+        setSetupRequired(res.setupRequired);
         setUsersLoaded(true);
       })
       .catch((err) => {
@@ -118,10 +120,10 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   if (!usersLoaded) {
     return <div className="min-h-screen bg-[#0F172A] flex items-center justify-center text-sm text-slate-200">Conectando con la base de datos SQLite...</div>;
   }
-  if (users.length === 0 && !error && setupAllowed) {
+  if (setupRequired && !error && setupAllowed) {
     return <FirstAdminSetup onLoginSuccess={onLoginSuccess} />;
   }
-  if (users.length === 0 && !error && !setupAllowed) {
+  if (setupRequired && !error && !setupAllowed) {
     return (
       <div className="min-h-screen bg-[#0F172A] flex items-center justify-center p-4">
         <div className="w-full max-w-lg bg-white rounded-xl shadow-2xl p-7 text-center">
