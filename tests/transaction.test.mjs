@@ -47,3 +47,34 @@ test('keeps state changes when an online sale operation succeeds', () => {
   assert.equal(state.stock, 4);
   assert.deepEqual(state.sales, [{ id: 'sale-1' }]);
 });
+
+test('restores purchase, stock, supplier cost, Kardex and cash movement state on persistence failure', () => {
+  const state = {
+    product: { stockFiscal: 4, costUsd: 3, updatedAt: 'before' },
+    supplier: { lastPurchaseCostUsd: 3 },
+    purchases: [],
+    kardex: [],
+    register: { status: 'CERRADA' },
+    cashMovements: [],
+  };
+  const original = structuredClone(state);
+  assert.throws(() => withRollbackSnapshot(
+    state,
+    (snapshot) => {
+      Object.keys(state).forEach((key) => delete state[key]);
+      Object.assign(state, snapshot);
+    },
+    () => {
+      state.product.stockFiscal = 9;
+      state.product.costUsd = 5;
+      state.product.updatedAt = 'after';
+      state.supplier.lastPurchaseCostUsd = 5;
+      state.purchases.unshift({ id: 'purchase-partial' });
+      state.kardex.unshift({ id: 'kardex-partial' });
+      state.register.status = 'ABIERTA';
+      state.cashMovements.unshift({ id: 'movement-partial' });
+      throw new Error('simulated SQLite persistence failure');
+    },
+  ), /simulated SQLite persistence failure/);
+  assert.deepEqual(state, original);
+});
