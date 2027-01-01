@@ -132,3 +132,32 @@ test('restores purchase, stock, supplier cost, Kardex and cash movement state on
   ), /simulated SQLite persistence failure/);
   assert.deepEqual(state, original);
 });
+
+test('restores product catalog and supplier associations when persistence fails', () => {
+  const state = {
+    products: [{
+      id: 'product-1',
+      name: 'Filtro',
+      priceUsd: 12,
+      supplierAssociations: [{ id: 'supplier-link-1', supplierName: 'Proveedor A', active: true }],
+    }],
+  };
+  const original = structuredClone(state);
+
+  assert.throws(() => withRollbackSnapshot(
+    state,
+    (snapshot) => {
+      Object.keys(state).forEach((key) => delete state[key]);
+      Object.assign(state, snapshot);
+    },
+    () => {
+      state.products[0].name = 'Filtro modificado';
+      state.products[0].priceUsd = 15;
+      state.products[0].supplierAssociations[0].active = false;
+      state.products.push({ id: 'product-partial', name: 'Producto parcial' });
+      throw new Error('simulated SQLite persistence failure');
+    },
+  ), /simulated SQLite persistence failure/);
+
+  assert.deepEqual(state, original);
+});
