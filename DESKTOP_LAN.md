@@ -42,6 +42,7 @@ Todos los equipos deben estar en la misma red local y poder comunicarse entre s�
 ## Seguridad operativa
 
 - Usar una red privada y protegida con contraseña; no publicar los puertos de ZENTALY en Internet ni redirigirlos en el router.
+- La comunicación LAN inicial usa HTTP sin cifrado de transporte. Utilizar únicamente una LAN privada de confianza; no conectar clientes desde Wi-Fi público ni redes compartidas. El cifrado TLS debe quedar como requisito previo para exponer el sistema en redes no confiables.
 - Permitir en el firewall únicamente el perfil de red privada.
 - El descubrimiento solo anuncia identificador de servidor, nombre de equipo, IP y puerto; no transmite credenciales ni datos de la base de datos.
 - Mantener copias de seguridad desde el propio servidor y comprobarlas periódicamente.
