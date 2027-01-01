@@ -587,7 +587,16 @@ async function startServer() {
     const publicUsers = db.users
       .filter((u) => u.active)
       .map(({ pin: _pin, ...rest }) => rest);
-    res.json({ users: publicUsers, companyName: db.settings.companyName });
+    const remoteAddress = String(req.socket.remoteAddress || req.ip || '').toLowerCase();
+    const setupAllowed = remoteAddress === '127.0.0.1' ||
+      remoteAddress === '::1' ||
+      remoteAddress === '::ffff:127.0.0.1';
+    res.json({
+      users: publicUsers,
+      companyName: db.settings.companyName,
+      setupRequired: db.users.length === 0,
+      setupAllowed,
+    });
   });
 
   // The first administrator can only be created from the server computer itself.
