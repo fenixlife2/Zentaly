@@ -141,6 +141,7 @@ ipcMain.handle('zentaly:start-server', async () => {
   process.env.NODE_ENV = 'production';
   process.env.ZENTALY_PORT = String(port);
   process.env.ZENTALY_DATA_DIR = path.join(app.getPath('userData'), 'data');
+  process.env.ZENTALY_PRODUCTION_SETUP = 'true';
   process.env.ZENTALY_WEB_DIST_DIR = path.join(app.getAppPath(), 'dist');
   const serverEntry = path.join(app.getAppPath(), 'dist-server', 'server.mjs');
   serverModule = await import(pathToFileURL(serverEntry).href);
