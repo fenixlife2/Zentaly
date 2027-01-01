@@ -47,3 +47,57 @@ test('keeps state changes when an online sale operation succeeds', () => {
   assert.equal(state.stock, 4);
   assert.deepEqual(state.sales, [{ id: 'sale-1' }]);
 });
+
+test('restores customer, cash session and movement history when persistence fails', () => {
+  const state = {
+    client: { balanceUsd: 80, paymentHistory: [] },
+    session: { expectedUsd: 20 },
+    cashMovements: [],
+  };
+  assert.throws(() => withRollbackSnapshot(
+    state,
+    (snapshot) => {
+      Object.keys(state).forEach((key) => delete state[key]);
+      Object.assign(state, snapshot);
+    },
+    () => {
+      state.client.balanceUsd = 60;
+      state.client.paymentHistory.unshift({ amountUsd: 20 });
+      state.session.expectedUsd = 40;
+      state.cashMovements.unshift({ amount: 20 });
+      throw new Error('simulated SQLite persistence failure');
+    },
+  ), /simulated SQLite persistence failure/);
+  assert.deepEqual(state, {
+    client: { balanceUsd: 80, paymentHistory: [] },
+    session: { expectedUsd: 20 },
+    cashMovements: [],
+  });
+});
+
+test('restores an open register session when closing cannot be persisted', () => {
+  const state = {
+    register: { status: 'ABIERTA', currentSessionId: 'session-1' },
+    session: { status: 'ABIERTA', countedUsd: undefined, closedAt: undefined },
+  };
+  assert.throws(() => withRollbackSnapshot(
+    state,
+    (snapshot) => {
+      Object.keys(state).forEach((key) => delete state[key]);
+      Object.assign(state, snapshot);
+    },
+    () => {
+      state.session.status = 'CERRADA';
+      state.session.countedUsd = 125;
+      state.session.closedAt = '2027-01-01T12:00:00.000Z';
+      state.register.status = 'CERRADA';
+      state.register.currentSessionId = undefined;
+      throw new Error('simulated SQLite persistence failure');
+    },
+  ), /simulated SQLite persistence failure/);
+  assert.equal(state.register.status, 'ABIERTA');
+  assert.equal(state.register.currentSessionId, 'session-1');
+  assert.equal(state.session.status, 'ABIERTA');
+  assert.equal(state.session.countedUsd, undefined);
+  assert.equal(state.session.closedAt, undefined);
+});

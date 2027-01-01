@@ -1004,41 +1004,48 @@ async function startServer() {
       res.status(400).json({ error: 'El abono supera el saldo pendiente.' });
       return;
     }
-    const nowIso = new Date().toISOString();
-    // A cashier's customer payment is cash received: reflect it in the same open session
-    // and its cash-movement audit trail, not only in the customer's outstanding balance.
-    if (cashierRegister && cashierSession) {
-      cashierSession.expectedUsd = applyCashMovement(cashierSession.expectedUsd, amountUsd, 'IN');
-      if (!db.cashMovements) db.cashMovements = [];
-      db.cashMovements.unshift({
-        id: `cm-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        registerId: cashierRegister.id,
-        registerCode: cashierRegister.code,
-        sessionId: cashierSession.id,
-        date: nowIso,
-        type: 'INGRESO_EFECTIVO',
-        currency: 'USD',
-        amount: amountUsd,
-        reason: `Abono de cliente: ${cli.name}`,
-        userId: user.id,
-        userName: user.name,
-      });
-    }
-    if (!Array.isArray(cli.paymentHistory)) cli.paymentHistory = [];
-    cli.paymentHistory.unshift({
-      id: `client-payment-${Date.now()}-${randomBytes(5).toString('hex')}`,
-      date: nowIso,
-      amountUsd: roundOfficial(amountUsd, 2),
-      userId: user.id,
-      userName: user.name,
-      role: user.role === 'cashier' ? 'cashier' : 'admin',
-      origin: cashierRegister && cashierSession ? 'CAJA_EFECTIVO' : 'REGISTRO_ADMINISTRATIVO',
-      ...(cashierRegister && cashierSession ? { registerId: cashierRegister.id, sessionId: cashierSession.id } : {}),
-    });
-    cli.balanceUsd = nextBalance;
-    cli.balanceVes = roundOfficial(nextBalance * db.rates.bcvUsd, 2);
-    saveDatabase(db);
-    res.json({ client: cli });
+    const result = withRollbackSnapshot(
+      db,
+      (snapshot) => { db = snapshot; },
+      () => {
+        const nowIso = new Date().toISOString();
+        // A cashier's customer payment is cash received: reflect it in the same open session
+        // and its cash-movement audit trail, not only in the customer's outstanding balance.
+        if (cashierRegister && cashierSession) {
+          cashierSession.expectedUsd = applyCashMovement(cashierSession.expectedUsd, amountUsd, 'IN');
+          if (!db.cashMovements) db.cashMovements = [];
+          db.cashMovements.unshift({
+            id: `cm-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            registerId: cashierRegister.id,
+            registerCode: cashierRegister.code,
+            sessionId: cashierSession.id,
+            date: nowIso,
+            type: 'INGRESO_EFECTIVO',
+            currency: 'USD',
+            amount: amountUsd,
+            reason: `Abono de cliente: ${cli.name}`,
+            userId: user.id,
+            userName: user.name,
+          });
+        }
+        if (!Array.isArray(cli.paymentHistory)) cli.paymentHistory = [];
+        cli.paymentHistory.unshift({
+          id: `client-payment-${Date.now()}-${randomBytes(5).toString('hex')}`,
+          date: nowIso,
+          amountUsd: roundOfficial(amountUsd, 2),
+          userId: user.id,
+          userName: user.name,
+          role: user.role === 'cashier' ? 'cashier' : 'admin',
+          origin: cashierRegister && cashierSession ? 'CAJA_EFECTIVO' : 'REGISTRO_ADMINISTRATIVO',
+          ...(cashierRegister && cashierSession ? { registerId: cashierRegister.id, sessionId: cashierSession.id } : {}),
+        });
+        cli.balanceUsd = nextBalance;
+        cli.balanceVes = roundOfficial(nextBalance * db.rates.bcvUsd, 2);
+        saveDatabase(db);
+        return { client: cli };
+      },
+    );
+    res.json(result);
   });
 
   // Cash Register Open & Close (Authorized Cashier for own register or Admin for any)
@@ -1127,22 +1134,27 @@ async function startServer() {
       res.status(400).json({ error: 'Los montos de cierre deben ser números válidos y no negativos.' });
       return;
     }
-    const nowIso = new Date().toISOString();
-    if (session) {
-      session.closedAt = nowIso;
-      session.countedUsd = Number(countedUsd || 0);
-      session.countedBs = Number(countedBs || 0);
-      session.differenceUsd = roundOfficial(session.countedUsd - session.expectedUsd, 2);
-      session.differenceBs = roundOfficial(session.countedBs - session.expectedBs, 2);
-      session.status = 'CERRADA';
-      session.notes = notes;
-    }
-    reg.status = 'CERRADA';
-    reg.currentSessionId = undefined;
-    reg.currentCashierId = undefined;
-    reg.currentCashierName = undefined;
-    saveDatabase(db);
-    res.json({ register: reg, session });
+    const result = withRollbackSnapshot(
+      db,
+      (snapshot) => { db = snapshot; },
+      () => {
+        const nowIso = new Date().toISOString();
+        session.closedAt = nowIso;
+        session.countedUsd = Number(countedUsd || 0);
+        session.countedBs = Number(countedBs || 0);
+        session.differenceUsd = roundOfficial(session.countedUsd - session.expectedUsd, 2);
+        session.differenceBs = roundOfficial(session.countedBs - session.expectedBs, 2);
+        session.status = 'CERRADA';
+        session.notes = notes;
+        reg.status = 'CERRADA';
+        reg.currentSessionId = undefined;
+        reg.currentCashierId = undefined;
+        reg.currentCashierName = undefined;
+        saveDatabase(db);
+        return { register: reg, session };
+      },
+    );
+    res.json(result);
   });
 
   // Cash Drawer Movement (Ingreso / Retiro Boveda / Gasto Caja Chica)
