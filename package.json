@@ -1,7 +1,7 @@
 {
   "name": "zentaly-pos",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -43,5 +43,7 @@
     "electron": "^38.0.0",
     "electron-builder": "^26.0.12"
   },
-  "main": "desktop/main.cjs"
+  "main": "desktop/main.cjs",
+  "description": "ZENTALY POS — aplicación de escritorio multiusuario con SQLite local y conexión LAN.",
+  "author": "ZENTALY POS"
 }
