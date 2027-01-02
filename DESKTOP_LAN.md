@@ -32,7 +32,7 @@ El instalador NSIS se genera en `release/`.
 ## Puesta en marcha en la LAN
 
 1. Instalar ZENTALY POS en el equipo que permanecerá encendido y elegir **Iniciar servidor ZENTALY**.
-2. En el aviso de Firewall de Windows, permitir conexiones en redes privadas. No habilitar redes públicas.
+2. En el Firewall de Windows, permitir ZENTALY POS solo en redes privadas. Si Windows no muestra el aviso o el descubrimiento/conexión no funciona, crear reglas de entrada para **UDP 45871** (descubrimiento) y **TCP 3000–3010** (API del servidor), limitadas al perfil **Privado** y, cuando sea posible, al rango IP de la LAN. No habilitar reglas para redes públicas. El instalador no configura automáticamente estas reglas.
 3. Instalar y abrir ZENTALY POS en cada equipo cliente y pulsar **Buscar servidores en la LAN**.
 4. Si el descubrimiento está bloqueado por el router, VLAN o firewall, introducir el nombre del equipo servidor o su IP y el puerto mostrado/configurado.
 5. Iniciar sesión con un usuario de ZENTALY ya creado en el servidor.
