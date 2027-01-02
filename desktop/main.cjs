@@ -61,9 +61,9 @@ function discoverLanServers(timeoutMs = 1800) {
       try {
         const data = JSON.parse(message.toString('utf8'));
         if (data?.type !== 'ZENTALY_SERVER' || data.protocol !== 1 ||
-            typeof data.serverId !== 'string' || !Number.isInteger(data.port)) return;
+            typeof data.serverId !== 'string' || !data.serverId.trim() ||\n            !Number.isInteger(data.port) || data.port < 1 || data.port > 65535) return;
         const addresses = Array.isArray(data.addresses)
-          ? data.addresses.filter((value) => typeof value === 'string' && /^[0-9.]+$/.test(value))
+          ? data.addresses.filter((value) => typeof value === 'string' && net.isIP(value) === 4)
           : [];
         found.set(data.serverId, {
           serverId: data.serverId,
